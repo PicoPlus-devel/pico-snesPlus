@@ -32,8 +32,8 @@ This version is built for [pico-bootLoader](https://github.com/PicoPlus-devel/pi
 
 ## What's new
 
-- **Pico Computer 3.** The emulator now runs on the [Pico Computer 3](https://github.com/UKTailwind/Pico-Computer-3): HDMI, sound through HDMI or the audio jack, USB controllers, 8 MB of PSRAM, and NES or SNES controllers and a Wii Classic controller on the I/O header. The pin assignment may still change. See [Supported hardware](https://github.com/PicoPlus-devel/pico-snesPlus#supported-hardware). Thanks to @javavi.
-- **PCB for the Waveshare RP2350-PiZero.** The emulator now runs on a PCB for the Waveshare RP2350-PiZero, designed by @szuping: HDMI, sound through HDMI or the audio jack, a USB controller on the PIO-USB port, NES and SNES controller ports, and a socket for an ESP32 module that connects Bluetooth controllers through [BlueRetro](https://github.com/darthcloud/blueretro). An 8 MB PSRAM chip must be soldered onto the RP2350-PiZero. The PCB design is not yet available. See [Supported hardware](https://github.com/PicoPlus-devel/pico-snesPlus#supported-hardware). **Known issue:** on this board, some TVs and monitors lose the picture for a few seconds at a time during play; others show it without interruption. This is a limitation of the RP2350-PiZero at 384 MHz, the clock this emulator needs.
+- **Pico Computer 3.** The emulator now runs on the [Pico Computer 3](https://github.com/UKTailwind/Pico-Computer-3): HDMI, sound through HDMI or the audio jack, USB controllers, 8 MB of PSRAM, and NES or SNES controllers and a Wii Classic controller on the I/O header. The pin assignment may still change. See [Supported hardware](https://github.com/PicoPlus-devel/pico-snesPlus#supported-hardware). Thanks to javavi.
+- **PCB for the Waveshare RP2350-PiZero.** The emulator now runs on a PCB for the Waveshare RP2350-PiZero, designed by szuping: HDMI, sound through HDMI or the audio jack, a USB controller on the PIO-USB port, NES and SNES controller ports, and a socket for an ESP32 module that connects Bluetooth controllers through [BlueRetro](https://github.com/darthcloud/blueretro). An 8 MB PSRAM chip must be soldered onto the RP2350-PiZero. The PCB design is not yet available. See [Supported hardware](https://github.com/PicoPlus-devel/pico-snesPlus#supported-hardware). **Known issue:** on this board, some TVs and monitors lose the picture for a few seconds at a time during play; others show it without interruption. This is a limitation of the RP2350-PiZero at 384 MHz, the clock this emulator needs.
 
 ## Fixes
 
@@ -43,7 +43,7 @@ This version is built for [pico-bootLoader](https://github.com/PicoPlus-devel/pi
 
 ## Other changes
 
-- **NES and SNES controllers on the controller ports are now read with the same timing as a real console**, on all boards. Thanks to @javavi.
+- **NES and SNES controllers on the controller ports are now read with the same timing as a real console**, on all boards. Thanks to javavi.
 - Under pico-bootLoader, the settings menu entry that goes back to the bootloader is now called **Return to boot loader**.
 - **Pico Computer 3** (updated 15 November 2026): the NES and SNES controllers on the I/O header moved to other pins. See [Pico Computer 3](https://github.com/PicoPlus-devel/pico-infonesPlus#pico-computer-3) in the pico-infonesPlus readme for the new pins, and download `picosnesPlus_PicoComputer3_arm.uf2` again.
 
@@ -51,7 +51,7 @@ This version is built for [pico-bootLoader](https://github.com/PicoPlus-devel/pi
 
 ## Fixes
 
-- **No more dots or lines in the picture.** On boards with HSTX video, some TVs and monitors showed small dots or short dotted lines, for example on dark screens. The picture is now clean on every board, also with the 504 MHz overclock, and the built-in USB port can still be used for controllers and USB drive mode. Thanks to @szuping for the hint that led to this fix.
+- **No more dots or lines in the picture.** On boards with HSTX video, some TVs and monitors showed small dots or short dotted lines, for example on dark screens. The picture is now clean on every board, also with the 504 MHz overclock, and the built-in USB port can still be used for controllers and USB drive mode. Thanks to szuping for the hint that led to this fix.
 - **USB controllers on the Adafruit Fruit Jam and other boards with PIO-USB are now found at every start.** On boards with an older RP2350 chip they were often not detected.
 
 ## Other changes
@@ -72,7 +72,7 @@ This version is built for [pico-bootLoader](https://github.com/PicoPlus-devel/pi
 
 ## What's new
 
-- **PicoNES PCB with SNES controller ports.** PCB design v2.8, designed by John Edgar Park ([@johnedgarpark](https://twitter.com/johnedgarpark)), has two SNES controller ports, so original SNES controllers plug in without an adapter cable. Like v2.6, it needs a Pimoroni Pico Plus 2 mounted on male headers. The Gerber file `pico_nesPCB_v2.8_SNES_PORTS.zip` is attached below. See [Custom PCB](https://github.com/PicoPlus-devel/pico-snesPlus#custom-pcb) in the README.
+- **PicoNES PCB with SNES controller ports.** PCB design v2.8, designed by John Edgar Park ([johnedgarpark](https://twitter.com/johnedgarpark)), has two SNES controller ports, so original SNES controllers plug in without an adapter cable. Like v2.6, it needs a Pimoroni Pico Plus 2 mounted on male headers. The Gerber file `pico_nesPCB_v2.8_SNES_PORTS.zip` is attached below. See [Custom PCB](https://github.com/PicoPlus-devel/pico-snesPlus#custom-pcb) in the README.
 - All PCB designs, with parts lists and pictures, are now described in the [PCB README](https://github.com/PicoPlus-devel/pico_shared/blob/main/PCB/README.md).
 
 The binaries are the same as in v0.8.
@@ -165,7 +165,7 @@ A few cartridges carry a second, faster processor of their own: the SA-1, used b
 
 The timing is now right. Super Mario RPG plays through its battles, and the other games with this chip benefit from the same fix. Games run just as fast as before.
 
-This fix was contributed by [Amy (@zZmiz)](https://github.com/zZmiz) in [pull request #4](https://github.com/PicoPlus-devel/pico-snesPlus/pull/4) — thank you.
+This fix was contributed by [Amy (zZmiz)](https://github.com/zZmiz) in [pull request #4](https://github.com/PicoPlus-devel/pico-snesPlus/pull/4) — thank you.
 
 ## Fixes
 
@@ -176,7 +176,7 @@ This fix was contributed by [Amy (@zZmiz)](https://github.com/zZmiz) in [pull re
 
 The GPIO controller ports on the PicoNES PCB and on a breadboard build use NES connectors but speak the SNES protocol, so plugging in a real SNES pad needs a small adapter cable. Making one used to start with cutting the connector off a controller or an extension cable.
 
-There is now a less destructive route: buy a bare 7-pin SNES connector (the **180 degree** version) and 3D print a cap for it. The model is in this repository as [assets/SNES Controller Port Cap.stl](https://github.com/PicoPlus-devel/pico-snesPlus/blob/main/assets/SNES%20Controller%20Port%20Cap.stl), designed by [Gavin Knight (@DynaMight1124)](https://github.com/DynaMight1124) — thank you. See [snestonescontroller.md](https://github.com/PicoPlus-devel/pico-snesPlus/blob/main/snestonescontroller.md) for the wiring and the rest of the build.
+There is now a less destructive route: buy a bare 7-pin SNES connector (the **180 degree** version) and 3D print a cap for it. The model is in this repository as [assets/SNES Controller Port Cap.stl](https://github.com/PicoPlus-devel/pico-snesPlus/blob/main/assets/SNES%20Controller%20Port%20Cap.stl), designed by [Gavin Knight (DynaMight1124)](https://github.com/DynaMight1124) — thank you. See [snestonescontroller.md](https://github.com/PicoPlus-devel/pico-snesPlus/blob/main/snestonescontroller.md) for the wiring and the rest of the build.
 
 ## Other changes
 
