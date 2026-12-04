@@ -69,7 +69,7 @@ With the frame rate display enabled, S-DD1 games show two extra values: `D`, the
 The English fan translation of Far East of Eden Zero is supported as well.
 
 - **Self-test on first start.** With an empty save, the cartridge runs its own diagnostic (`SPC7110 CHECK PROGRAM`). Press **A**, wait for `ALL OK` and reset the game (Select + Start → Reset game); then repeat with **B**. Do not hold a button down during the reset.
-- **The clock runs only during play.** The board has no battery-backed clock, so the in-game calendar of Far East of Eden Zero falls behind real time while the board is off.
+- **The game asks for the date and time.** Far East of Eden Zero has a clock in the cartridge and asks for the current date and time on first start, as the original cartridge does. Without a clock on the board, the in-game calendar then runs only during play and falls behind real time while the board is off. On an Adafruit Fruit Jam with the optional [real-time clock](#real-time-clock), it keeps running while the board is off.
 - **Large ROMs are copied to flash.** The English translation (7 MB) does not fit in PSRAM and is written to flash on first start, which takes a few minutes. This needs a board with 16 MB of flash, such as the Adafruit Fruit Jam or the Pimoroni Pico Plus 2. On a board with less, such as the Adafruit Feather RP2350 (8 MB), the game is refused with "ROM too large". On the Murmulator M2 it depends on the board fitted.
 
 ### MSU-1
@@ -231,6 +231,32 @@ Points to note:
 
 ***
 
+## Real-time clock
+
+The Adafruit Fruit Jam supports an optional battery-backed real-time clock, the [Adafruit DS3231 Precision RTC FeatherWing](https://www.adafruit.com/product/3028). It is connected to the I2C bus of the Fruit Jam, which is also available on its STEMMA QT connector:
+
+| DS3231 FeatherWing | Fruit Jam |
+| --- | --- |
+| 3V | 3.3V |
+| GND | GND |
+| SDA | SDA (GPIO 20) |
+| SCL | SCL (GPIO 21) |
+
+The bus is shared with the audio chip of the Fruit Jam and with a Wii controller; the clock uses address 0x68 and does not conflict with either. The clock is detected at start-up, so the same firmware runs with or without it. It keeps time while the board is off on its CR1220 coin cell.
+
+With the clock fitted:
+
+- The settings menu, opened from the ROM browser, has a **Date & time** entry. Press **A** to open it, **Left/Right** to choose the day, month, year, hour or minute, **Up/Down** to change it, and **A** to save; **B** leaves the clock unchanged.
+- The ROM browser shows the day, date and time in its bottom left corner.
+- The cartridge clocks of Far East of Eden Zero (SPC7110) and Dai Kaijuu Monogatari II (S-RTC) keep running while the board is off, as they would on the original cartridges. A time set in the game stays as set. Dai Kaijuu Monogatari II starts at the date and time of the board when it has no save yet.
+- Files written to the SD card, such as battery saves and settings, are given the current date and time.
+
+The clock holds local time; it has no time zone and does not change for daylight saving time. Adjust it in the settings menu when needed.
+
+Without the clock, the cartridge clock of either game is still kept in its battery save, but does not run while the board is off. To build the Fruit Jam firmware without clock support: `EXTRA_CMAKE_ARGS=-DENABLE_RTC=0 ./bld.sh -c8`.
+
+***
+
 ## Controllers
 
 Every supported controller delivers the full SNES button set (B, Y, Select, Start, d-pad, A, X, L, R), laid out to match the SNES pad positions (bottom=B, right=A, top=X, left=Y):
@@ -313,7 +339,7 @@ In game:
 
 The **frame rate display** shows three values in the top-left corner: the number of frames emulated in the last second (60 is full speed), `R`, how often the picture has had to resynchronise with the display since start-up, and `F`, how many frames are skipped after each one drawn. S-DD1 games add two more; see [S-DD1](#s-dd1).
 
-Two entries are offered only when the settings menu is opened from the ROM browser, not from a running game: the [recently played list](#recently-played-games) and [USB drive mode](#usb-drive-mode).
+Three entries are offered only when the settings menu is opened from the ROM browser, not from a running game: the [recently played list](#recently-played-games), [USB drive mode](#usb-drive-mode) and, on a Fruit Jam with the [real-time clock](#real-time-clock), **Date & time**.
 
 **Overscan fix in menu** is meant for TVs that cut off the edges of the picture: **Rows** leaves the top and bottom text rows of the menus blank, **Rows & columns** also leaves the first and last columns blank. The effect is shown while the setting is changed, and it applies to the menus only, not to the game picture. The color palette is shown only while one of the two menu color entries is selected, which leaves room for more entries on one page. In the settings menu, press SELECT on any setting to jump straight to the SAVE/CANCEL/DEFAULT row. Changes are only applied when **SAVE** is selected.
 

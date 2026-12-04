@@ -167,8 +167,11 @@ endif()
 # per output byte), ~0.5 KB of .bss, and a DMA staging buffer that is grown on
 # demand in PSRAM and only while a $4800 / bank-$50 transfer is in flight.
 # Nothing is allocated and no branch is taken unless an SPC7110 cart is loaded.
-# The board has no RTC, so the clock starts unset (the cart then runs its own
-# dead-battery prompt) and is carried in an .SAV trailer — see main.cpp.
+# The cart clock is carried in an .SAV trailer. On a board with a real-time
+# clock (ENABLE_RTC in pico_shared/BoardConfigs.cmake: the Fruit Jam with the
+# DS3231 FeatherWing) it keeps running while the board is off, and a cart with
+# no clock yet starts at the board's date; without one it starts unset (the
+# cart then runs its own dead-battery prompt) — see main.cpp.
 # Directory-scoped so it reaches the snes9x_core build (spc7110.c, memmap.c,
 # getset.c, ppu.c, dma.c, cpu.c).
 # Testing aid: pretend the flash region never already holds the cart, so every

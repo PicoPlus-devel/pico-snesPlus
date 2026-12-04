@@ -52,4 +52,15 @@ void    S9xSRTCPreSaveState(void);
 void    S9xSRTCPostLoadState(void);
 void    S9xResetSRTC(void);
 void    S9xHardResetSRTC(void);
+
+/* Pico port: the clock for the .SAV trailer (main.cpp), in place of
+ * S9xSRTCPreSaveState / PostLoadState. 15 of SRTC_TRAILER_BYTES are used.
+ *
+ * Import lets the clock run on for elapsed_s seconds, the time the board was
+ * off, as the cart's battery-backed chip would have. Seed sets a cart that has
+ * no clock yet to the board's date and time (year 1900-2199, month 1-12). */
+#define SRTC_TRAILER_BYTES 20
+void    S9xSRTCExport(uint8_t *out);
+void    S9xSRTCImport(const uint8_t *in, uint32_t elapsed_s);
+void    S9xSRTCSeed(int year, int month, int day, int hour, int minute, int second);
 #endif /* _srtc_h */

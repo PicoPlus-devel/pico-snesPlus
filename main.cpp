@@ -46,6 +46,7 @@ FRENS_ATTRACT_DIRS_PSRAM("/roms/SNES");
 #include "gamepad.h"
 #include "nespad.h"
 #include "wiipad.h"
+#include "rtc.h"
 
 #if HSTX
 #include "hstx.h"
@@ -63,6 +64,7 @@ extern "C" {
 #include "ppu.h"
 #include "cpuexec.h"
 #include "display.h"
+#include "srtc.h"
 }
 
 #if ENABLE_MSU1
@@ -1180,20 +1182,28 @@ static void fps_overlay_strip_hook(uint16_t *strip, int stride,
  * the real battery size is Memory.SRAMMask+1 when Memory.SRAMSize>0 (and there
  * is no battery when SRAMSize==0). Saves live in /SAVES/SNES/<rom>.SAV.
  *
- * SPC7110 carts (Tengai Makyou Zero) additionally carry an RTC-4513, and this
- * board has no clock to seed it from. The chip therefore starts unset, which
- * is what a dead cart battery looks like and makes the game run its own "set
- * the date" prompt; what the player enters is kept in a 32-byte trailer
- * appended after the battery region here. The trailer is written only when
- * Settings.SPC7110RTC, so no other cart's .SAV changes size, and it is only
- * read back when the file is exactly battery+trailer long and the magic and
- * checksum both agree -- an .SAV from an older build (or from another
- * emulator) simply has no trailer and the game prompts again. The clock does
- * not advance while the board is off; without an RTC chip it cannot.
+ * Two carts also carry a clock chip: the SPC7110's RTC-4513 (Tengai Makyou
+ * Zero) and the Sharp S-RTC (Dai Kaijuu Monogatari II). Each keeps its clock in
+ * a 32-byte trailer appended after the battery region: magic ("S7RT" / "SRTC"),
+ * version, flags, the chip's 20 bytes and a checksum over the lot, so a
+ * truncated or corrupt trailer is rejected rather than injecting garbage into
+ * the chip. Only those two carts' saves are longer than the battery region; an
+ * .SAV from an older build (or from another emulator) has no trailer, or none
+ * that passes the check.
  *
- * snes9x's own S9xSRTCPreSaveState trailer (srtc.c, the Sharp S-RTC used by
- * Dai Kaijuu Monogatari II) is a different chip and is still never called --
- * that clock does still restart each power cycle.
+ * On a board with a real-time clock (pico_shared rtc.h: the Fruit Jam with the
+ * DS3231 FeatherWing) the trailer also records the board's time at save, in
+ * bytes 24-27 (chip bytes 16-19, which neither chip uses) with flag bit 0 in
+ * byte 5. The next load lets the cart clock run on for the time the board was
+ * off, as the cart's own battery would: a time set inside the game stays as
+ * set and keeps going. A cart that has no clock yet (no trailer) starts at the
+ * board's date and time. The flag matters because builds before it accept
+ * these trailers, and write bytes 5-7 back as 0 while copying bytes 24-27
+ * through: without the flag a session on such a build would be counted twice.
+ *
+ * Without a board clock the cart clocks still survive a power cycle but stand
+ * still while the board is off, and an SPC7110 cart with no clock yet starts
+ * unset: what a dead cart battery looks like, so the game asks for the date.
  *
  * FIL (~550 B, embeds a 512 B sector window) and FILINFO (~276 B) are far too
  * large for the 3 KB core0 stack (PICO_STACK_SIZE) — allocate them in PSRAM via
@@ -1209,12 +1219,19 @@ static void snes_sram_path(char *out, size_t n)
     snprintf(out, n, "%s/%s.SAV", SNES_SAVE_DIR, base);
 }
 
-#if ENABLE_SPC7110
-/* 32 bytes: magic, version, the 20 RTC registers, and a checksum over the
- * lot. Fixed size and self-describing, so a truncated or corrupt trailer is
- * rejected rather than injecting garbage BCD into the chip. */
 #define SNES_RTC_TRAILER_SIZE 32
-#define SNES_RTC_TRAILER_MAGIC "S7RT"
+#define SNES_RTC_FLAG_STAMP   0x01                       /* byte 5: bytes 24-27 hold the board's time */
+#define SNES_RTC_ELAPSED_MAX  (100u * 366u * 24u * 3600u) /* the board clock's whole range */
+
+/* The trailer magic of the clock chip this cart has, or nullptr. */
+static const char *snes_rtc_magic(void)
+{
+#if ENABLE_SPC7110
+    if (Settings.SPC7110RTC) return "S7RT";
+#endif
+    if (Settings.SRTC) return "SRTC";
+    return nullptr;
+}
 
 static uint32_t snes_rtc_trailer_sum(const uint8_t *t)
 {
@@ -1224,32 +1241,91 @@ static uint32_t snes_rtc_trailer_sum(const uint8_t *t)
     return sum;
 }
 
-static void snes_rtc_trailer_build(uint8_t *t)
+static void snes_rtc_trailer_build(uint8_t *t, const char *magic)
 {
     memset(t, 0, SNES_RTC_TRAILER_SIZE);
-    memcpy(t, SNES_RTC_TRAILER_MAGIC, 4);
+    memcpy(t, magic, 4);
     t[4] = 1;                                   /* version */
-    S9xSPC7110RTCExport(t + 8);                 /* 20 bytes */
+#if ENABLE_SPC7110
+    if (Settings.SPC7110RTC)
+        S9xSPC7110RTCExport(t + 8);             /* 20 bytes, 16-19 left 0 */
+    else
+#endif
+        S9xSRTCExport(t + 8);                   /* 15 of 20 bytes */
+    time_t now = frens_rtc_now();
+    if (now > 0) {
+        uint32_t stamp = (uint32_t)now;
+        t[5] |= SNES_RTC_FLAG_STAMP;
+        t[24] = (uint8_t)stamp;         t[25] = (uint8_t)(stamp >> 8);
+        t[26] = (uint8_t)(stamp >> 16); t[27] = (uint8_t)(stamp >> 24);
+    }
     uint32_t sum = snes_rtc_trailer_sum(t);
     t[28] = (uint8_t)sum;         t[29] = (uint8_t)(sum >> 8);
     t[30] = (uint8_t)(sum >> 16); t[31] = (uint8_t)(sum >> 24);
 }
 
-static bool snes_rtc_trailer_valid(const uint8_t *t)
+static bool snes_rtc_trailer_valid(const uint8_t *t, const char *magic)
 {
-    if (memcmp(t, SNES_RTC_TRAILER_MAGIC, 4) != 0) return false;
+    if (memcmp(t, magic, 4) != 0) return false;
     if (t[4] != 1) return false;
     uint32_t sum = snes_rtc_trailer_sum(t);
     return t[28] == (uint8_t)sum       && t[29] == (uint8_t)(sum >> 8)
         && t[30] == (uint8_t)(sum >> 16) && t[31] == (uint8_t)(sum >> 24);
 }
-#endif /* ENABLE_SPC7110 */
 
-static void snes_load_sram(void)
+/* Seconds the board was off since this trailer was written; 0 when either end
+ * has no board time, or when the board's clock was since set back. */
+static uint32_t snes_rtc_elapsed(const uint8_t *t, time_t now)
 {
-    if (Memory.SRAMSize == 0) return;                 /* no battery */
+    if (!(t[5] & SNES_RTC_FLAG_STAMP) || now <= 0) return 0;
+    uint32_t stamp = (uint32_t)t[24] | ((uint32_t)t[25] << 8) |
+                     ((uint32_t)t[26] << 16) | ((uint32_t)t[27] << 24);
+    uint32_t n = (uint32_t)now;
+    if (stamp == 0 || n <= stamp) return 0;
+    uint32_t d = n - stamp;
+    return d > SNES_RTC_ELAPSED_MAX ? SNES_RTC_ELAPSED_MAX : d;
+}
+
+static void snes_rtc_import(const uint8_t *t, const char *magic)
+{
+    uint32_t elapsed = snes_rtc_elapsed(t, frens_rtc_now());
+#if ENABLE_SPC7110
+    if (Settings.SPC7110RTC)
+        S9xSPC7110RTCImport(t + 8, elapsed);
+    else
+#endif
+        S9xSRTCImport(t + 8, elapsed);
+    printf("SRAM: %.4s clock restored, advanced %lu s since the save\n", magic, (unsigned long)elapsed);
+}
+
+/* A cart with no clock yet starts at the board's date and time, when the board
+ * has a clock. */
+static void snes_rtc_seed(void)
+{
+    time_t now = frens_rtc_now();
+    if (now <= 0) return;
+    struct tm t;
+    frens_rtc_to_tm(now, &t);
+#if ENABLE_SPC7110
+    if (Settings.SPC7110RTC)
+        S9xSPC7110RTCSeed(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+                          t.tm_hour, t.tm_min, t.tm_sec, t.tm_wday);
+    else
+#endif
+    if (Settings.SRTC)
+        S9xSRTCSeed(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
+    else
+        return;
+    printf("SRAM: cart clock set from the board's clock\n");
+}
+
+/* Reads the battery region and, for a cart with a clock, its trailer. Returns
+ * true when the cart clock was restored from the trailer. */
+static bool snes_load_sram_file(const char *rtcMagic)
+{
     size_t sz = (size_t)Memory.SRAMMask + 1;
     memset(Memory.SRAM, 0, sz);                       /* deterministic first boot */
+    bool rtcRestored = false;
 
     char path[FF_MAX_LFN];
     snes_sram_path(path, sizeof(path));
@@ -1258,7 +1334,7 @@ static void snes_load_sram(void)
     if (f_stat(path, fno) != FR_OK) {
         printf("SRAM: no save file %s\n", path);
         Frens::f_free(fno);
-        return;
+        return false;
     }
     FIL *file = (FIL *)Frens::f_malloc(sizeof(FIL));
     if (f_open(file, path, FA_READ) == FR_OK) {
@@ -1268,34 +1344,48 @@ static void snes_load_sram(void)
             printf("SRAM: loaded %u bytes from %s\n", (unsigned)br, path);
         else
             printf("SRAM: read error %s\n", path);
-#if ENABLE_SPC7110
-        /* The RTC trailer sits immediately after the battery region. Anything
-         * shorter is a pre-trailer save and leaves the clock unset. */
-        if (Settings.SPC7110RTC && fno->fsize >= sz + SNES_RTC_TRAILER_SIZE) {
+        /* The clock trailer sits immediately after the battery region. Anything
+         * shorter is a save without one. */
+        if (rtcMagic && fno->fsize >= sz + SNES_RTC_TRAILER_SIZE) {
             uint8_t trailer[SNES_RTC_TRAILER_SIZE];
             UINT tr = 0;
             if (f_lseek(file, sz) == FR_OK &&
                 f_read(file, trailer, sizeof(trailer), &tr) == FR_OK &&
-                tr == sizeof(trailer) && snes_rtc_trailer_valid(trailer)) {
-                S9xSPC7110RTCImport(trailer + 8);
-                printf("SRAM: RTC-4513 restored from %s\n", path);
+                tr == sizeof(trailer) && snes_rtc_trailer_valid(trailer, rtcMagic)) {
+                snes_rtc_import(trailer, rtcMagic);
+                rtcRestored = true;
             } else {
-                printf("SRAM: RTC trailer rejected in %s\n", path);
+                printf("SRAM: clock trailer rejected in %s\n", path);
             }
         }
-#endif
         f_close(file);
     } else {
         printf("SRAM: cannot open %s for read\n", path);
     }
     Frens::f_free(file);
     Frens::f_free(fno);
+    return rtcRestored;
+}
+
+static void snes_load_sram(void)
+{
+    const char *rtcMagic = snes_rtc_magic();
+    /* The S-RTC state is a global that outlives a ROM change within a power
+     * cycle: start each load from a cart that has never been set. */
+    if (Settings.SRTC)
+        S9xHardResetSRTC();
+    bool rtcRestored = false;
+    if (Memory.SRAMSize != 0)                         /* else no battery */
+        rtcRestored = snes_load_sram_file(rtcMagic);
+    if (rtcMagic && !rtcRestored)
+        snes_rtc_seed();
 }
 
 static void snes_save_sram(void)
 {
     if (Memory.SRAMSize == 0) return;                 /* no battery */
     size_t sz = (size_t)Memory.SRAMMask + 1;
+    const char *rtcMagic = snes_rtc_magic();
 
     f_mkdir(SNES_SAVE_DIR);                            /* idempotent; FR_EXIST ok */
 
@@ -1309,18 +1399,16 @@ static void snes_save_sram(void)
             printf("SRAM: saved %u bytes to %s\n", (unsigned)bw, path);
         else
             printf("SRAM: write error %s\n", path);
-#if ENABLE_SPC7110
-        if (Settings.SPC7110RTC) {
+        if (rtcMagic) {
             uint8_t trailer[SNES_RTC_TRAILER_SIZE];
             UINT tw = 0;
-            snes_rtc_trailer_build(trailer);
+            snes_rtc_trailer_build(trailer, rtcMagic);
             if (f_write(file, trailer, sizeof(trailer), &tw) == FR_OK &&
                 tw == sizeof(trailer))
-                printf("SRAM: RTC-4513 trailer appended\n");
+                printf("SRAM: %.4s clock trailer appended\n", rtcMagic);
             else
-                printf("SRAM: RTC trailer write error\n");
+                printf("SRAM: clock trailer write error\n");
         }
-#endif
         f_close(file);
     } else {
         printf("SRAM: cannot open %s for write\n", path);

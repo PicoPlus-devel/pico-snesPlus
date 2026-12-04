@@ -659,7 +659,7 @@ static int pad_rec_open(const char *path, const char *self, const char *rompath)
      * that are set so the replay command can be rebuilt from the file. */
     static const char *const machine_env[] = {
         "SRAM", "MOUSE", "MOUSE_CLICK", "MSU", "MSU_VOL", "MSU_REPEAT", "FPS",
-        "RTC_SPEED",
+        "RTC_SPEED", "RTC_WALL",
     };
     prec = fopen(path, "w");
     if (!prec) { perror(path); return 0; }
@@ -691,6 +691,107 @@ static void harness_reset(uint32_t frame, int wram, const char *why)
     }
     S9xReset();
     if (prec) fprintf(prec, "%u reset%s\n", frame, wram ? " wram" : "");
+}
+
+/* Cart clock trailer, the same 32 bytes main.cpp appends past the battery:
+ * magic ("S7RT" SPC7110 RTC-4513 / "SRTC" Sharp S-RTC), version 1, flags
+ * (bit 0: bytes 24-27 hold the board's time at save), the chip's 20 bytes,
+ * and a rotate-add checksum over the first 28. RTC_WALL=<epoch seconds>
+ * stands in for the board's real-time clock; unset means a board without
+ * one, which is what every run did before. */
+#include "srtc.h"
+#define RTC_TRAILER_SIZE 32
+
+static const char *rtc_trailer_magic(void)
+{
+#if ENABLE_SPC7110
+    if (Settings.SPC7110RTC) return "S7RT";
+#endif
+    if (Settings.SRTC) return "SRTC";
+    return NULL;
+}
+
+static uint32_t rtc_trailer_sum(const uint8_t *t)
+{
+    uint32_t sum = 0;
+    for (int i = 0; i < RTC_TRAILER_SIZE - 4; i++)
+        sum = (sum << 1) + (sum >> 31) + t[i];
+    return sum;
+}
+
+static void rtc_trailer_build(uint8_t *t, const char *magic, uint64_t wall)
+{
+    memset(t, 0, RTC_TRAILER_SIZE);
+    memcpy(t, magic, 4);
+    t[4] = 1;
+#if ENABLE_SPC7110
+    if (Settings.SPC7110RTC)
+        S9xSPC7110RTCExport(t + 8);
+    else
+#endif
+        S9xSRTCExport(t + 8);
+    if (wall) {
+        uint32_t stamp = (uint32_t)wall;
+        t[5] |= 1;
+        t[24] = (uint8_t)stamp;         t[25] = (uint8_t)(stamp >> 8);
+        t[26] = (uint8_t)(stamp >> 16); t[27] = (uint8_t)(stamp >> 24);
+    }
+    uint32_t sum = rtc_trailer_sum(t);
+    t[28] = (uint8_t)sum;         t[29] = (uint8_t)(sum >> 8);
+    t[30] = (uint8_t)(sum >> 16); t[31] = (uint8_t)(sum >> 24);
+}
+
+static int rtc_trailer_valid(const uint8_t *t, const char *magic)
+{
+    if (memcmp(t, magic, 4) != 0 || t[4] != 1) return 0;
+    uint32_t sum = rtc_trailer_sum(t);
+    return t[28] == (uint8_t)sum && t[29] == (uint8_t)(sum >> 8) &&
+           t[30] == (uint8_t)(sum >> 16) && t[31] == (uint8_t)(sum >> 24);
+}
+
+/* main.cpp's snes_rtc_elapsed: seconds the board was off, 0 when unknown. */
+static uint32_t rtc_trailer_elapsed(const uint8_t *t, uint64_t wall)
+{
+    if (!(t[5] & 1) || !wall) return 0;
+    uint32_t stamp = (uint32_t)t[24] | ((uint32_t)t[25] << 8) |
+                     ((uint32_t)t[26] << 16) | ((uint32_t)t[27] << 24);
+    uint32_t n = (uint32_t)wall;
+    if (stamp == 0 || n <= stamp) return 0;
+    uint32_t d = n - stamp, max = 100u * 366u * 24u * 3600u;
+    return d > max ? max : d;
+}
+
+static void rtc_trailer_import(const uint8_t *t, uint64_t wall)
+{
+    uint32_t elapsed = rtc_trailer_elapsed(t, wall);
+#if ENABLE_SPC7110
+    if (Settings.SPC7110RTC)
+        S9xSPC7110RTCImport(t + 8, elapsed);
+    else
+#endif
+        S9xSRTCImport(t + 8, elapsed);
+    printf("SRAM: %.4s clock restored, %u s on since the save\n", (const char *)t, elapsed);
+}
+
+/* main.cpp's snes_rtc_seed: a cart with no clock yet starts at the board's. */
+static void rtc_seed(uint64_t wall)
+{
+    if (!wall) return;
+    time_t w = (time_t)wall;
+    struct tm t;
+    gmtime_r(&w, &t);
+#if ENABLE_SPC7110
+    if (Settings.SPC7110RTC)
+        S9xSPC7110RTCSeed(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+                          t.tm_hour, t.tm_min, t.tm_sec, t.tm_wday);
+    else
+#endif
+    if (Settings.SRTC)
+        S9xSRTCSeed(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
+    else
+        return;
+    printf("SRAM: cart clock seeded from RTC_WALL %04d-%02d-%02d %02d:%02d:%02d\n",
+           t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
 }
 
 int main(int argc, char **argv)
@@ -798,40 +899,44 @@ int main(int argc, char **argv)
      * once both are recorded does the game boot. With SRAM starting at zero
      * every run the harness can never reach the game.
      *   SRAM=<file>      load this save before the first frame
-     *   SRAM_OUT=<file>  write SRAM back out when the run ends */
+     *   SRAM_OUT=<file>  write SRAM back out when the run ends
+     *   RTC_WALL=<epoch> the board's real-time clock at load, in seconds
+     *                    (local time counted as UTC, like the device). At
+     *                    save it has advanced by the frames run / 60. */
+    const uint64_t rtc_wall = getenv("RTC_WALL") ? strtoull(getenv("RTC_WALL"), NULL, 0) : 0;
     {
+        const char *rtc_magic = rtc_trailer_magic();
+        int rtc_restored = 0;
+        /* main.cpp hard-resets the S-RTC before every load: its state is a
+         * global that outlives a ROM change. */
+        if (Settings.SRTC)
+            S9xHardResetSRTC();
         const char *sp = getenv("SRAM");
         if (sp && Memory.SRAMSize) {
             size_t sz = (size_t)Memory.SRAMMask + 1;
             FILE *sf = fopen(sp, "rb");
             if (sf) {
                 size_t n = fread(Memory.SRAM, 1, sz, sf);
-#if ENABLE_SPC7110
-                /* Same 32-byte RTC trailer main.cpp appends past the battery.
-                 * The cart's own MODE 2 diagnostic has an "RTC BACKUP" test
-                 * that checks the clock survived the power cycle, so without
-                 * this the harness reports NG where the device passes. */
-                if (Settings.SPC7110RTC) {
-                    uint8_t tr[32];
+                /* The clock trailer main.cpp appends past the battery. The
+                 * SPC7110 cart's own MODE 2 diagnostic has an "RTC BACKUP"
+                 * test that checks the clock survived the power cycle, so
+                 * without this the harness reports NG where the device passes. */
+                if (rtc_magic) {
+                    uint8_t tr[RTC_TRAILER_SIZE];
                     if (fread(tr, 1, sizeof(tr), sf) == sizeof(tr) &&
-                        memcmp(tr, "S7RT", 4) == 0 && tr[4] == 1) {
-                        uint32_t sum = 0;
-                        for (int i = 0; i < 28; i++)
-                            sum = (sum << 1) + (sum >> 31) + tr[i];
-                        if (tr[28] == (uint8_t)sum && tr[29] == (uint8_t)(sum >> 8) &&
-                            tr[30] == (uint8_t)(sum >> 16) && tr[31] == (uint8_t)(sum >> 24)) {
-                            S9xSPC7110RTCImport(tr + 8);
-                            printf("SRAM: RTC-4513 restored from trailer\n");
-                        }
+                        rtc_trailer_valid(tr, rtc_magic)) {
+                        rtc_trailer_import(tr, rtc_wall);
+                        rtc_restored = 1;
                     }
                 }
-#endif
                 fclose(sf);
                 printf("SRAM: loaded %zu of %zu bytes from %s\n", n, sz, sp);
             } else {
                 fprintf(stderr, "SRAM: cannot open %s\n", sp);
             }
         }
+        if (rtc_magic && !rtc_restored)
+            rtc_seed(rtc_wall);
     }
 
     if (!S9xInitDisplay()) { fprintf(stderr, "Display init failed\n"); return 1; }
@@ -1200,22 +1305,13 @@ int main(int argc, char **argv)
             FILE *sf = fopen(so, "wb");
             if (sf) {
                 fwrite(Memory.SRAM, 1, sz, sf);
-#if ENABLE_SPC7110
-                if (Settings.SPC7110RTC) {
-                    uint8_t tr[32];
-                    memset(tr, 0, sizeof(tr));
-                    memcpy(tr, "S7RT", 4);
-                    tr[4] = 1;
-                    S9xSPC7110RTCExport(tr + 8);
-                    uint32_t sum = 0;
-                    for (int i = 0; i < 28; i++)
-                        sum = (sum << 1) + (sum >> 31) + tr[i];
-                    tr[28] = (uint8_t)sum;         tr[29] = (uint8_t)(sum >> 8);
-                    tr[30] = (uint8_t)(sum >> 16); tr[31] = (uint8_t)(sum >> 24);
+                const char *rtc_magic = rtc_trailer_magic();
+                if (rtc_magic) {
+                    uint8_t tr[RTC_TRAILER_SIZE];
+                    rtc_trailer_build(tr, rtc_magic, rtc_wall ? rtc_wall + frames_run / 60 : 0);
                     fwrite(tr, 1, sizeof(tr), sf);
-                    printf("SRAM: RTC-4513 trailer appended\n");
+                    printf("SRAM: %.4s clock trailer appended\n", rtc_magic);
                 }
-#endif
                 fclose(sf);
                 printf("SRAM: wrote %zu bytes to %s\n", sz, so);
             } else {

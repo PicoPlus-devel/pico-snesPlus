@@ -533,9 +533,47 @@ void S9xSPC7110RTCExport (uint8_t *out)
 	memcpy(out, s7rtc, sizeof(s7rtc));
 }
 
-void S9xSPC7110RTCImport (const uint8_t *in)
+void S9xSPC7110RTCImport (const uint8_t *in, uint32_t elapsed_s)
 {
-	memcpy(s7rtc, in, sizeof(s7rtc));
+	memcpy(s7rtc, in, 16);
+	memset(s7rtc + 16, 0, sizeof(s7rtc) - 16);  /* not registers: the caller's */
+	spc7110_rtc_last_us = 0;
+	spc7110_rtc_acc_us  = 0;
+
+	/* The time the board was off, as the cart's own battery would have
+	 * counted it: the free-running advance, so a held or stopped chip does
+	 * not move. One loop pass per minute, about 10 ms per year off. */
+	if(Settings.SPC7110RTC && elapsed_s)
+		s7_rtc_advance(elapsed_s);
+}
+
+/* Pico port: a cart that has never had its clock set (no .SAV trailer) gets the
+ * board's real-time clock instead of the dead-battery state, running and in
+ * 24-hour mode (CF bit 2; this emulation only counts 24 hours). The control
+ * registers are what the chip needs to count; the game sets the rest itself. */
+void S9xSPC7110RTCSeed (int year, int month, int day, int hour, int minute, int second, int wday)
+{
+	if(!Settings.SPC7110RTC)
+		return;
+	if(year < 1990 || year > 2089)
+		return;  /* outside what the chip's two year digits can mean */
+	year %= 100;
+
+	memory_cartrtc_write( 0, second % 10);
+	memory_cartrtc_write( 1, second / 10);
+	memory_cartrtc_write( 2, minute % 10);
+	memory_cartrtc_write( 3, minute / 10);
+	memory_cartrtc_write( 4, hour % 10);
+	memory_cartrtc_write( 5, hour / 10);
+	memory_cartrtc_write( 6, day % 10);
+	memory_cartrtc_write( 7, day / 10);
+	memory_cartrtc_write( 8, month % 10);
+	memory_cartrtc_write( 9, month / 10);
+	memory_cartrtc_write(10, year % 10);
+	memory_cartrtc_write(11, year / 10);
+	memory_cartrtc_write(12, wday % 7);
+	memory_cartrtc_write(13, 0);     /* CR0: not held */
+	memory_cartrtc_write(15, 0x04);  /* CR2: running, 24-hour */
 	spc7110_rtc_last_us = 0;
 	spc7110_rtc_acc_us  = 0;
 }
@@ -1472,14 +1510,13 @@ static void s7_set_data_pointer(unsigned addr)
 	r4813 = addr >> 16;
 }
 
-/* Pico port: upstream's s7_rtc_seed_from_host() is deliberately gone.
- * time(0) on this target is a newlib bare-metal stub returning a constant, so
- * seeding from it would hand the game a date that looks valid but is wrong
- * and never changes — worse than no clock, because the cart would then never
- * run its own "set the date" prompt. Leaving s7rtc[] zeroed reproduces a
- * dead cart battery, which is exactly the state the game knows how to
- * recover from. The value the player enters is kept in the .SAV trailer
- * (S9xSPC7110RTCExport / Import). */
+/* Pico port: upstream's s7_rtc_seed_from_host() is gone; the core never reads
+ * time(). The caller decides from the board's real-time clock, when the board
+ * has one: S9xSPC7110RTCSeed for a cart with no clock yet, and the elapsed
+ * time passed to S9xSPC7110RTCImport for one that has. Without a board clock,
+ * s7rtc[] stays zeroed: a dead cart battery, which is the state the game knows
+ * how to recover from by asking for the date. What the player enters is kept
+ * in the .SAV trailer (S9xSPC7110RTCExport / Import). */
 
 static void s7_mmio_write(unsigned addr, uint8_t data)
 {

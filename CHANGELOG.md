@@ -16,6 +16,15 @@
 >
 > It gains very little — the bottleneck is PSRAM bandwidth, not the CPU clock, so most games run at essentially the same speed as at the default 384 MHz. It raises the core voltage, makes the chip run considerably hotter, and can overheat, destabilise or permanently damage the RP2350 and the board it is on. It is off by default and exists for experimenting only. Enabling it is entirely at your own risk; the author accepts no responsibility for any damage.
 
+# Next release
+
+## What's new
+
+- **Real-time clock on the Adafruit Fruit Jam.** An optional [Adafruit DS3231 Precision RTC FeatherWing](https://www.adafruit.com/product/3028) on the I2C bus keeps the date and time while the board is off. Set it under **Date & time** in the settings menu; the ROM browser shows it in the bottom left corner. See [Real-time clock](https://github.com/PicoPlus-devel/pico-snesPlus#real-time-clock).
+- **Game clocks keep running.** With the clock fitted, the in-game calendars of Far East of Eden Zero and Dai Kaijuu Monogatari II keep running while the board is off, as on the original cartridges.
+- **Dai Kaijuu Monogatari II remembers its clock.** Its clock is now kept in the battery save, also on boards without the real-time clock, instead of starting over at every power-up.
+- Files written to the SD card get the current date and time when the clock is fitted.
+
 # v0.11_bl
 
 This version is built for [pico-bootLoader](https://github.com/PicoPlus-devel/pico-bootLoader) only, and is included in its SD-card archive. It has no release of its own: without pico-bootLoader, keep using v0.11.
