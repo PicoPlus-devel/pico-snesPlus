@@ -237,6 +237,11 @@ int8_t g_settings_visibility_snes[MOPT_COUNT] = {
     [MOPT_MENU_OVERSCAN]            = 0,                  /* Overscan in menu (menu.cpp force-shows this below the menu colors) */
     [MOPT_GENESIS_PAD]              = 0,                  /* Genesis only */
     [MOPT_NES_PALETTE]              = 0,                  /* NES only */
+    [MOPT_BUTTON_LAYOUT]            = 0,                  /* NES only */
+    [MOPT_TATE_MODE]                = 0,                  /* Vertical arcade games only */
+    [MOPT_DISABLE_PSRAM]            = 0,                  /* Disable PSRAM (menu.cpp decides) */
+    [MOPT_DATE_TIME]                = 0,                  /* Date & time (menu.cpp force-shows this with a clock fitted) */
+    [MOPT_TEAR_FREE]                = FRENS_LCD,          /* Tear-free display: the game presents its frames (display_sync.h) */
 };
 
 static const uint8_t g_available_screen_modes_snes[] = {

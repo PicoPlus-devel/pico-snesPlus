@@ -20,7 +20,7 @@
 
 ## What's new
 
-- **Adafruit Fruit Jam Touch Deck.** The emulator now runs on an Adafruit Fruit Jam with the [Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) display instead of a monitor. Sound comes from the speaker or the headphone jack of the Fruit Jam. See [Supported hardware](https://github.com/PicoPlus-devel/pico-snesPlus#supported-hardware).
+- **Adafruit Fruit Jam Touch Deck.** The emulator now runs on an Adafruit Fruit Jam with the [Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) display instead of a monitor. Choose how the game fills the display with Screen Mode: original size, 8:7 or full width. Sound comes from the speaker or the headphone jack of the Fruit Jam. See [Supported hardware](https://github.com/PicoPlus-devel/pico-snesPlus#supported-hardware).
 - **Real-time clock on the Adafruit Fruit Jam.** An optional [Adafruit DS3231 Precision RTC FeatherWing](https://www.adafruit.com/product/3028) on the I2C bus keeps the date and time while the board is off. Set it under **Date & time** in the settings menu; the ROM browser shows it in the bottom left corner. See [Real-time clock](https://github.com/PicoPlus-devel/pico-snesPlus#real-time-clock).
 - **Game clocks keep running.** With the clock fitted, the in-game calendars of Far East of Eden Zero and Dai Kaijuu Monogatari II keep running while the board is off, as on the original cartridges.
 - **Dai Kaijuu Monogatari II remembers its clock.** Its clock is now kept in the battery save, also on boards without the real-time clock, instead of starting over at every power-up.
