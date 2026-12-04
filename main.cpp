@@ -51,6 +51,7 @@ FRENS_ATTRACT_DIRS_PSRAM("/roms/SNES");
 #if HSTX
 #include "hstx.h"
 #endif
+#include "display_sync.h"
 
 #include "hardware/structs/scb.h"
 
@@ -104,6 +105,7 @@ extern "C" void (*s9x_port_strip_top_hook)(uint16_t *strip, int stride,
                                            int block_start, int block_end);
 /* Tear guard (port_glue.cpp): scan-out beam position and per-frame tracking
  * of where the strips landed relative to the refreshes, used by paceFrame. */
+extern "C" void     s9x_port_window_rect(int *x, int *y, int *w, int *h);
 extern "C" void     s9x_port_beam_install(void);
 extern "C" uint32_t s9x_port_beam_pos(void);
 extern "C" void     s9x_port_tear_frame_begin(void);
@@ -214,7 +216,7 @@ int8_t g_settings_visibility_snes[MOPT_COUNT] = {
     [MOPT_FONT_COLOR]               = 1,                  /* Font Color */
     [MOPT_FONT_BACK_COLOR]          = 1,                  /* Font Back Color */
     [MOPT_FRUITJAM_VUMETER]         = ENABLE_VU_METER,    /* VU Meter */
-    [MOPT_FRUITJAM_VOLUME_CONTROL]  = (HW_CONFIG == 8),   /* Fruit Jam Volume Control */
+    [MOPT_FRUITJAM_VOLUME_CONTROL]  = (HW_CONFIG == 8 || HW_CONFIG == 19),   /* Fruit Jam Volume Control */
     [MOPT_DMG_PALETTE]              = 0,                  /* DMG Palette — NES/GB only */
     [MOPT_BORDER_MODE]              = 0,                  /* Border Mode — GB only */
     [MOPT_RAPID_FIRE_ON_A]          = 1,                  /* Rapid Fire on A */
@@ -222,7 +224,7 @@ int8_t g_settings_visibility_snes[MOPT_COUNT] = {
     [MOPT_AUTO_INSERT_FDS_DISK_A]   = 0,                  /* NES/FDS only */
     [MOPT_AUTO_SWAP_FDS_DISK]       = 0,                  /* NES/FDS only */
     [MOPT_FDS_DISK_SWAP]            = 0,                  /* NES/FDS only */
-    [MOPT_OVERCLOCK]                = (HSTX && (HW_CONFIG == 2 || HW_CONFIG == 8)), /* Overclock (CPU high clock toggle) */
+    [MOPT_OVERCLOCK]                = (HSTX && (HW_CONFIG == 2 || HW_CONFIG == 8 || HW_CONFIG == 19)), /* Overclock (CPU high clock toggle) */
     [MOPT_FM_AUDIO]                 = 0,                  /* YM Audio — SMS only */
     [MOPT_ENTER_BOOTSEL_MODE]       = 1,                  /* Enter bootsel mode */
     [MOPT_CONTROLLER_TEST]          = 1,                  /* Controller Test */
@@ -255,7 +257,9 @@ static const uint8_t g_available_screen_modes_snes[] = {
  * the real sink overflows and drops samples, garbling the audio. */
 static inline bool audio_route_to_ext(void)
 {
-#if EXT_AUDIO_IS_ENABLED
+#if FRENS_LCD
+    return true;   /* no HDMI: the DAC is the only sink */
+#elif EXT_AUDIO_IS_ENABLED
     return settings.flags.useExtAudio || Frens::isHeadPhoneJackConnected();
 #else
     return false;
@@ -1419,6 +1423,21 @@ static void snes_save_sram(void)
 /* -------------------------------------------------------------------------
  * One emulator session — runs until the user quits to the ROM menu.
  * In-game reset is handled in place via S9xReset(). */
+#if HSTX && RENDER_TO_FB
+/* Tear-free LCD output (display_sync.h; does nothing on HDMI): from here on
+ * the panel shows the SNES window only when display_present() says a
+ * rendered frame is complete, and the strip copy-out waits until the
+ * previous present has been read out of the framebuffer (port_glue.cpp). */
+static void sync_snes_window(void)
+{
+#if FRENS_LCD
+    int x, y, w, h;
+    s9x_port_window_rect(&x, &y, &w, &h);
+    display_sync_begin(x, y, w, h);
+#endif
+}
+#endif
+
 static void run_emulator(void)
 {
 #if !RENDER_TO_FB
@@ -1450,6 +1469,7 @@ static void run_emulator(void)
     uint32_t frame = 0;
     uint8_t  skipFrames = 0;
 #if HSTX && RENDER_TO_FB
+    sync_snes_window();
     int last_screen_h = PPU.ScreenHeight;
     /* Stamp the FPS overlay inside the strip copy-out (see hook comment) so it
      * publishes with the frame — never a visible gap on the live scan-out. */
@@ -1484,6 +1504,7 @@ static void run_emulator(void)
              * and writes settings) takes the SD card. */
             msu1_park();
 #endif
+            display_sync_end();   /* the menu draws anywhere, sent continuously */
             int r = showSettingsMenu(true);
             /* Whatever button confirmed the menu item is probably still down.
              * Do not let the game see it -- see g_pad_ignore_request. */
@@ -1533,6 +1554,9 @@ static void run_emulator(void)
 #if HSTX
             memset(fb, 0, 320 * 240 * sizeof(uint16_t));
 #endif
+#if HSTX && RENDER_TO_FB
+            sync_snes_window();   /* LCD: one full send shows the cleared border */
+#endif
 #if ENABLE_MSU1
             msu1_resume();          /* mirror of the park order above */
 #endif
@@ -1550,7 +1574,9 @@ static void run_emulator(void)
         if (PPU.ScreenHeight != last_screen_h) {
             last_screen_h = PPU.ScreenHeight;
             s9x_port_anchor_screen();
+            display_wait_fb_free();   /* LCD: not under a send that is reading it */
             memset(fb, 0, 320 * 240 * sizeof(uint16_t));
+            sync_snes_window();       /* LCD: the new window, border included */
         }
 #endif
 
@@ -1572,11 +1598,14 @@ static void run_emulator(void)
 #endif
 #if HSTX && RENDER_TO_FB
         const bool rendering = IPPU.RenderThisFrame;
+#if FRENS_HDMI
         if (rendering)
             s9x_port_tear_frame_begin();
 #endif
+#endif
         S9xMainLoop();
 #if HSTX && RENDER_TO_FB
+#if FRENS_HDMI
         if (rendering) {
             int32_t psi_mid;
             bool    torn;
@@ -1587,6 +1616,11 @@ static void run_emulator(void)
 #endif
             }
         }
+#else
+        /* LCD: every strip of the frame is in the framebuffer; send it. */
+        if (rendering)
+            display_present();
+#endif
 #endif
 #if PROFILE_BUCKETS
         uint32_t t3 = time_us_32();
@@ -1743,7 +1777,7 @@ static void run_emulator(void)
                 }
 #endif
             }
-#if TEAR_STATS && HSTX && RENDER_TO_FB
+#if TEAR_STATS && FRENS_HDMI && RENDER_TO_FB
             {
                 /* Tear guard health: rendered frames, how many reached the
                  * screen torn, strips that waited for the beam (and for how
@@ -1831,7 +1865,7 @@ int main()
     // BUT CAN CAUSE DAMAGE !!!!!!
     // 384 Mhz runs at 1.50 V, the pair pico_shared's FlashParams use. 1.6V was the safe limit found at 378 Mhz.
     vreg_voltage voltage = vreg_voltage::VREG_VOLTAGE_1_50;
-#if HW_CONFIG == 2 || HW_CONFIG == 8
+#if HW_CONFIG == 2 || HW_CONFIG == 8 || HW_CONFIG == 19
     Frens::setOverclockLimits(EMULATOR_CLOCKFREQ_KHZ,  EMULATOR_MAX_CLOCKFREQ_KHZ, 
                               voltage,vreg_voltage::VREG_VOLTAGE_1_70);
    
@@ -1857,7 +1891,7 @@ int main()
     printf("pico_snesPlus (snes9x core)\n");
     printf("Build: %s %s\n", __DATE__, __TIME__);
     printf("CPU freq: %d kHz\n", clock_get_hz(clk_sys) / 1000);
-#if HSTX
+#if FRENS_HDMI
     printf("HSTX freq: %d kHz\n", clock_get_hz(clk_hstx) / 1000);
 #endif
     printf("Stack size: %d bytes\n", PICO_STACK_SIZE);
@@ -1880,7 +1914,7 @@ int main()
     isFatalError = !Frens::initAll(selectedRom, CPUFreqKHz, 0, 0,
                                    AUDIOBUFFERSIZE, false, true);
     Frens::dumpHeapStats("after-initAll");
-#if HSTX && RENDER_TO_FB
+#if FRENS_HDMI && RENDER_TO_FB
     /* Start tracking the scan-out beam for the strip tear guard. */
     s9x_port_beam_install();
 #endif

@@ -9,9 +9,10 @@ It is a sister project of these emulators, with which it shares its menu, displa
 - Game Boy / Game Boy Color: [pico-peanutGB](https://github.com/PicoPlus-devel/pico-peanutGB)
 - Sega Mega Drive / Genesis: [pico-genesisPlus](https://github.com/PicoPlus-devel/pico-genesisPlus)
 
-It runs on seven hardware configurations, each with its own ready-made binary — see [Supported hardware](#supported-hardware) for the download links:
+It runs on eight hardware configurations, each with its own ready-made binary — see [Supported hardware](#supported-hardware) for the download links:
 
 - [Adafruit Fruit Jam](https://www.adafruit.com/product/6200) — the primary development and test board
+- [Adafruit Fruit Jam](https://www.adafruit.com/product/6200) with the [Adafruit Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) display instead of a monitor
 - [Pimoroni Pico Plus 2](https://shop.pimoroni.com/products/pimoroni-pico-plus-2?variant=42092668289107) with an [Adafruit DVI breakout](https://www.adafruit.com/product/4984) and a microSD breakout, on a breadboard or on the [PicoNES PCB](#picones-pcb) (v2.6 with NES or v2.8 with SNES controller ports)
 - [Murmulator M2](https://murmulator.ru)
 - [Adafruit Feather RP2350 with HSTX Port](https://www.adafruit.com/product/6130) with a TLV320DAC3100 I2S DAC and a microSD breakout
@@ -19,7 +20,7 @@ It runs on seven hardware configurations, each with its own ready-made binary �
 - [Pico Computer 3](https://github.com/UKTailwind/Pico-Computer-3)
 - [PCB for the Waveshare RP2350-PiZero](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2350-pizero), designed by Liu Szuping, with an 8 MB PSRAM chip soldered onto the RP2350-PiZero
 
-All seven are RP2350 boards with 8 MB of PSRAM, which this emulator requires: a plain Raspberry Pi Pico 2 has none and cannot be used, and configurations without PSRAM known from the sister projects will not build.
+All eight are RP2350 boards with 8 MB of PSRAM, which this emulator requires: a plain Raspberry Pi Pico 2 has none and cannot be used, and configurations without PSRAM known from the sister projects will not build.
 
 See [CHANGELOG.md](CHANGELOG.md) for release notes and per-board download links.
 
@@ -118,7 +119,7 @@ Use this software at your own risk. I am not responsible in any way for damage t
 
 ## Supported hardware
 
-An RP2350 board with 8 MB of PSRAM is required. Only the seven hardware configurations below are supported; other configurations known from the sister projects will not build, because the build refuses configurations without RP2350 and PSRAM.
+An RP2350 board with 8 MB of PSRAM is required. Only the eight hardware configurations below are supported; other configurations known from the sister projects will not build, because the build refuses configurations without RP2350 and PSRAM.
 
 | HW_CONFIG | Hardware | Binary |
 | --- | --- | --- |
@@ -129,6 +130,7 @@ An RP2350 board with 8 MB of PSRAM is required. Only the seven hardware configur
 | 15 | [Olimex RP2040-PICO-PC](https://www.olimex.com/Products/MicroPython/PICO/RP2040-PICO-PC/) with a Raspberry Pi Pico 2 compatible board that has 8 MB of PSRAM | [picosnesPlus_OlimexPicoPC_arm.uf2](https://github.com/PicoPlus-devel/pico-snesPlus/releases/latest/download/picosnesPlus_OlimexPicoPC_arm.uf2) |
 | 17 | [Pico Computer 3](https://github.com/UKTailwind/Pico-Computer-3) | [picosnesPlus_PicoComputer3_arm.uf2](https://github.com/PicoPlus-devel/pico-snesPlus/releases/latest/download/picosnesPlus_PicoComputer3_arm.uf2) |
 | 18 | [PCB for the Waveshare RP2350-PiZero](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2350-pizero) with an 8 MB PSRAM chip soldered onto the RP2350-PiZero | [picosnesPlus_WaveShareRP2350PiZeroLiuPCB_arm_piousb.uf2](https://github.com/PicoPlus-devel/pico-snesPlus/releases/latest/download/picosnesPlus_WaveShareRP2350PiZeroLiuPCB_arm_piousb.uf2) |
+| 19 | [Adafruit Fruit Jam](https://www.adafruit.com/product/6200) with the [Adafruit Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) | [picosnesPlus_AdafruitFruitJamTouchDeck_arm_piousb.uf2](https://github.com/PicoPlus-devel/pico-snesPlus/releases/latest/download/picosnesPlus_AdafruitFruitJamTouchDeck_arm_piousb.uf2) |
 
 Notes per configuration:
 
@@ -138,6 +140,7 @@ Notes per configuration:
 - **HW_CONFIG 15**: a standard Raspberry Pi Pico 2 does not work — it has no PSRAM. The board fitted must have 8 MB of PSRAM with its chip select on GPIO 8. Audio is output through HDMI and the board's audio jack at the same time. A NES or SNES controller can be connected to the UEXT connector: clock on GPIO 5, latch on GPIO 9 and data on GPIO 20. There is no Wii Classic controller support and no Pico 2 W binary. Support for this board was contributed by [DnCraptor](https://github.com/DnCraptor).
 - **HW_CONFIG 17**: the Pico Computer 3 has 8 MB of PSRAM on the board. Audio is output through HDMI, or through the audio jack with *External Audio* in the settings menu. Up to two NES or SNES controllers and a Wii Classic controller connect to its I/O header H4; the pins are listed under [Pico Computer 3](https://github.com/PicoPlus-devel/pico-infonesPlus#pico-computer-3) in the pico-infonesPlus readme. The pin assignment may still change. Support for this board was contributed by [javavi](https://github.com/javavi).
 - **HW_CONFIG 18**: a PCB for the [Waveshare RP2350-PiZero](https://www.waveshare.com/rp2350-pizero.htm), designed by Liu Szuping ([szuping](https://github.com/szuping)); the PCB design is not yet available. The RP2350-PiZero comes without PSRAM, so an 8 MB PSRAM chip must be soldered onto it. If its flash chip is not a Winbond chip, apply the [flash_config fix](https://github.com/PicoPlus-devel/pico-infonesPlus#psram-with-a-non-winbond-flash-chip) before flashing the emulator. Video goes through the HDMI port of the PCB, not the mini HDMI port of the RP2350-PiZero. Audio is output through HDMI, or through the audio jack with *External Audio* in the settings menu. A USB controller connects to the PIO-USB port of the RP2350-PiZero, and up to two NES or SNES controllers to the controller ports of the PCB. With an ESP32 module running [BlueRetro](https://github.com/darthcloud/blueretro) in the socket of the PCB, Bluetooth controllers are used instead of the controller ports; remove the module to use the ports. During play, some TVs and monitors lose the picture for a few seconds at a time, while others show it without interruption. This is a limitation of the RP2350-PiZero at 384 MHz, the clock this emulator requires; programs that run at 252 MHz are not affected. See [PCB with Waveshare RP2350-PiZero](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2350-pizero) in the pico-infonesPlus readme.
+- **HW_CONFIG 19**: the [Adafruit Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) is a 320x240 display that plugs onto the Fruit Jam. The picture is shown on the display at its original size, without scaling or scanlines, and there is no HDMI output. Audio is output through the speaker or the headphone jack of the Fruit Jam. The touch screen and the buttons of the Touch Deck are not used. USB controllers connect to the two USB-A ports of the Fruit Jam. The USB-C port of the Fruit Jam appears on a computer as a serial port that carries the emulator's log messages, and in [USB drive mode](#usb-drive-mode) also as a drive.
 
 The [PCB for the Waveshare RP2350-PiZero](https://github.com/PicoPlus-devel/pico-infonesPlus#pcb-with-waveshare-rp2350-pizero) (HW_CONFIG 18), designed by Liu Szuping:
 
@@ -228,6 +231,7 @@ Points to note:
 - Gamepads on the GPIO controller ports, and USB controllers on boards that have a second USB port for them, keep working while the card is mounted.
 - A board with only one USB port needs that port for the computer, and is powered through it, so a USB controller cannot be attached at the same time and the cables cannot be exchanged while the emulator is running. Connect the board to the computer first and open the screen with a gamepad on a GPIO controller port. 
 - The card must be readable when the screen is opened. A missing or unreadable card is reported instead.
+- On the Fruit Jam with the Touch Deck (HW_CONFIG 19), the USB-C port is also the serial port for log messages. Entering and leaving USB drive mode disconnects and reconnects the port for about a second, as the drive is added to it and removed again.
 
 ***
 
@@ -374,7 +378,7 @@ If a game was moved, renamed or deleted on the SD card in the meantime, the list
 Build on Linux (a Raspberry Pi also works) or on Windows under WSL, with the [Pico SDK](https://github.com/raspberrypi/pico-sdk) version 2.2.0 installed and `PICO_SDK_PATH` set. Two additional requirements:
 
 - The TinyUSB submodule of the Pico SDK must stay at the version the SDK includes (TinyUSB 0.18.0; `git clone --branch 2.2.0 --recurse-submodules https://github.com/raspberrypi/pico-sdk.git` provides it). Do not switch it to TinyUSB's master branch: with the 2026 version of that branch, USB devices connected through a hub to the board's own USB port are often not detected.
-- Configurations 8 and 14 use PIO USB for a second USB port and need [Pico-PIO-USB](https://github.com/sekigon-gonnoc/Pico-PIO-USB), with `PICO_PIO_USB_PATH` pointing to the cloned repository.
+- Configurations 8, 14 and 19 use PIO USB for a second USB port and need [Pico-PIO-USB](https://github.com/sekigon-gonnoc/Pico-PIO-USB), with `PICO_PIO_USB_PATH` pointing to the cloned repository.
 
 Then:
 
@@ -389,6 +393,7 @@ git submodule update --init --recursive
 ./bld.sh -c15      # HW_CONFIG 15: Olimex RP2040-PICO-PC
 ./bld.sh -c17      # HW_CONFIG 17: Pico Computer 3
 ./bld.sh -c18      # HW_CONFIG 18: PCB for the Waveshare RP2350-PiZero
+./bld.sh -c19      # HW_CONFIG 19: Adafruit Fruit Jam with Touch Deck
 ```
 
 Run `./bld.sh -h` for all options. The resulting `.uf2` file is placed in the `releases/` folder; flash it by holding BOOTSEL while connecting the board and copying the file onto the USB drive that appears.

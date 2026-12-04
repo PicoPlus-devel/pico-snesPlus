@@ -40,6 +40,7 @@ extern uint32_t g_rapid_fire_counter;
  * blocks (mid-frame FLUSH_REDRAW blocks do this today) — chunking just
  * splits them finer; seam tiles use the existing clipped-tile paths. */
 #include "hstx.h"
+#include "display_sync.h"
 #include "pico/platform.h"
 
 #define FB_WIDTH  320
@@ -79,8 +80,11 @@ void (*s9x_port_strip_top_hook)(uint16_t *strip, int stride,
                                 int block_start, int block_end) = nullptr;
 }
 
-/* Framebuffer row of SNES row 0 (the window's top margin). */
+/* Framebuffer row of SNES row 0 (the window's top margin), and its rows. */
 static int fb_window_top;
+#if FRENS_LCD
+static int fb_window_h = SNES_HEIGHT;
+#endif
 
 /* (Re-)anchor the framebuffer window for the current PPU.ScreenHeight
  * (224 or 239 — the overscan bit flips it at runtime; main.cpp calls this
@@ -96,8 +100,23 @@ extern "C" void s9x_port_anchor_screen(void)
                        + marginTop * FB_WIDTH + marginLeft;
     s9x_port_max_endy = FB_HEIGHT - marginTop - 1;
     fb_window_top = marginTop;
+#if FRENS_LCD
+    fb_window_h = h;
+#endif
 }
 
+#if FRENS_LCD
+/* The framebuffer rectangle the copy-out writes, for display_sync_begin(). */
+extern "C" void s9x_port_window_rect(int *x, int *y, int *w, int *h)
+{
+    *x = (FB_WIDTH - SNES_WIDTH) / 2;
+    *y = fb_window_top;
+    *w = SNES_WIDTH;
+    *h = fb_window_h;
+}
+#endif
+
+#if FRENS_HDMI
 /* -------------------------------------------------------------------------
  * Tear guard. The framebuffer is single-buffered: core1's scanline IRQ reads
  * it one row per output line (every row twice, 640x480 line-doubled) while
@@ -249,6 +268,7 @@ static void __not_in_flash_func(strip_wait_for_beam)(int first, int last)
         ts_wait_us += time_us_32() - t0;
     }
 }
+#endif /* FRENS_HDMI: tear guard */
 
 /* Point the GFX buffers at the strips so absolute rows [row, row+N-1]
  * land at strip rows [0, N-1]. The intermediate (base - row*pitch) points
@@ -276,6 +296,7 @@ extern "C" void __not_in_flash_func(s9x_port_strip_copyout)(uint32_t start_row, 
         s9x_port_strip_top_hook((uint16_t *)strip_screen, SNES_WIDTH,
                                 (int)start_row, (int)end_row);
 
+#if FRENS_HDMI
     const int first = fb_window_top + (int)start_row;
     strip_wait_for_beam(first, fb_window_top + (int)end_row);
     int32_t psi = (int32_t)(s9x_port_beam_pos() - (tf_ref + BEAM_ACTIVE0 + 2u * (uint32_t)first));
@@ -286,6 +307,13 @@ extern "C" void __not_in_flash_func(s9x_port_strip_copyout)(uint32_t start_row, 
         if (psi < tf_psi_min) tf_psi_min = psi;
         if (psi > tf_psi_max) tf_psi_max = psi;
     }
+#else
+    /* LCD: the previous frame's send reads every row of every column it
+     * covers (column-major, display_sync.h), so no strip of the next frame
+     * may land before that send has read the whole window. main.cpp
+     * presents the window once S9xMainLoop has copied out all strips. */
+    display_wait_fb_free();
+#endif
 
     const uint8_t *src = strip_screen;
     uint16_t      *dst = s9x_port_fb_window + start_row * FB_WIDTH;
