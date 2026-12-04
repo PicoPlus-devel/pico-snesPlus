@@ -9,8 +9,11 @@
  * Pico port changes are marked in spc7110.c; the ones that affect callers are:
  *   - S9xSPC7110RTCTick takes a monotonic microsecond clock instead of
  *     counting frames, because this port does not reliably hit 60 fps.
- *   - the RTC is never seeded from time(), which is a stub on bare metal;
- *     it starts unset (the game then prompts) and is carried in the .SAV.
+ *   - the RTC is never seeded from time(). The caller carries it in the .SAV
+ *     and, when the board has a real-time clock, tells it how long the board
+ *     was off (S9xSPC7110RTCImport) or seeds a cart that has no clock yet
+ *     (S9xSPC7110RTCSeed). Without a board clock it starts unset and the game
+ *     asks for the date.
  *   - save-state marshalling is gone; this port has no save states. */
 
 #ifndef _SPC7110_H_
@@ -41,9 +44,19 @@ uint8_t * S9xGetBasePointerSPC7110 (uint32_t address);
  * once per emulated frame; a no-op unless the cart has the RTC. */
 void S9xSPC7110RTCTick (uint64_t now_us);
 
-/* The 20 RTC bytes, for the .SAV trailer (main.cpp). */
+/* The 20 RTC bytes, for the .SAV trailer (main.cpp). Bytes 16-19 are not
+ * chip registers (the index is 4 bits); Export leaves them 0 so the caller can
+ * put its own data there.
+ *
+ * Import restores the registers, then lets the clock run on for elapsed_s
+ * seconds, the time the board was off, as the cart's battery-backed chip
+ * would have. That honours the chip's hold and stop bits, so a clock the game
+ * (or its check program) stopped stays exactly as it was. */
 void S9xSPC7110RTCExport (uint8_t *out);
-void S9xSPC7110RTCImport (const uint8_t *in);
+void S9xSPC7110RTCImport (const uint8_t *in, uint32_t elapsed_s);
+/* Sets a cart that has no clock yet to this date and time, running, in 24-hour
+ * mode. year 1990-2089, month 1-12, day 1-31, wday 0 = Sunday. */
+void S9xSPC7110RTCSeed (int year, int month, int day, int hour, int minute, int second, int wday);
 #define SPC7110_RTC_BYTES 20
 
 /* Decompression FIFO. A read pops one byte; bank $50 and $4800 both land here.

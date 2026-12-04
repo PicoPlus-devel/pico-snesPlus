@@ -258,6 +258,22 @@ If you also record the session (`PAD_REC`), keep a copy of the save as it
 was before the session: a replay has to start from the same save the
 recording started from, and `SRAM_OUT` overwrites it on quit.
 
+**Cartridge clocks and the board's real-time clock.** For the two carts with
+a clock chip (SPC7110 RTC-4513: Tengai Makyou Zero; S-RTC: Dai Kaijuu
+Monogatari II) `SRAM` and `SRAM_OUT` also read and write the 32-byte clock
+trailer main.cpp appends after the battery region. `RTC_WALL=<epoch seconds>`
+stands in for the board's real-time clock (local time counted as UTC, as on
+the device); at `SRAM_OUT` it has advanced by the frames run / 60. Unset, the
+run is that of a board without the clock, as before. With it set, a save
+written by one run and loaded by a run with a later `RTC_WALL` lets the cart
+clock run on for the difference, unless the game stopped it; a cart without a
+trailer starts at `RTC_WALL`:
+
+```bash
+RTC_WALL=1796306700 SRAM=tmz.sav SRAM_OUT=a.sav ./spc7110 tmz.sfc out a 60 60
+RTC_WALL=1796566000 SRAM=a.sav   SRAM_OUT=b.sav ./spc7110 tmz.sfc out b 60 60  # three days on
+```
+
 **Sound tracing while playing.** The `AUDIODBG` reports go to the terminal
 while the game runs in the window:
 
@@ -328,7 +344,7 @@ Plain text, one line per change:
 Lines starting with `#` are comments, and frame numbers must not decrease.
 The header names the binary and the ROM, and lists those environment
 settings that change the machine (`SRAM`, `MOUSE`, `MOUSE_CLICK`, `MSU`,
-`MSU_VOL`, `MSU_REPEAT`, `FPS`, `RTC_SPEED`), so the replay command can be
+`MSU_VOL`, `MSU_REPEAT`, `FPS`, `RTC_SPEED`, `RTC_WALL`), so the replay command can be
 rebuilt from the file. The recorded pad is the combined one (keyboard and
 `PAD_AUTO` together), so a replay needs neither.
 
@@ -342,7 +358,7 @@ rebuilt from the file. The recorded pad is the combined one (keyboard and
   line differs from the binary being run, and runs anyway.
 - **The same machine settings.** The same ROM, a save with the same content
   (not one that `SRAM_OUT` has overwritten since), and the same `MOUSE`,
-  `MSU`, `FPS` and `RTC_SPEED` values as listed in the header.
+  `MSU`, `FPS`, `RTC_SPEED` and `RTC_WALL` values as listed in the header.
 - **The same core, unless that is the point.** After a change to the core a
   replay shows what the change does with the same input, but from the first
   frame where the change makes a difference the game can take another course.

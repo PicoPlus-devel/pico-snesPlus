@@ -408,3 +408,56 @@ void S9xSRTCPostLoadState()
       S9xUpdateSrtcTime();
    }
 }
+
+/* Pico port: the clock for the .SAV trailer (main.cpp). S9xSRTCPreSaveState /
+ * PostLoadState above write it past the battery region of Memory.SRAM, which
+ * this port sizes exactly, so they stay unused and main.cpp appends these bytes
+ * after the battery region instead. Only the clock itself is kept: index and
+ * mode are the state of a transfer, which a power cycle ends anyway. */
+void S9xSRTCExport(uint8_t *out)
+{
+   S9xUpdateSrtcTime();
+   memset(out, 0, SRTC_TRAILER_BYTES);
+   out[0] = rtc.needs_init;
+   out[1] = rtc.count_enable;
+   memcpy(out + 2, rtc.data, MAX_RTC_INDEX + 1);
+}
+
+void S9xSRTCImport(const uint8_t *in, uint32_t elapsed_s)
+{
+   rtc.needs_init   = in[0] != 0;
+   rtc.count_enable = in[1] != 0;
+   memcpy(rtc.data, in + 2, MAX_RTC_INDEX + 1);
+   rtc.index = -1;
+   rtc.mode  = MODE_READ;
+   /* As if the clock was last brought up to date elapsed_s seconds ago: the
+    * game's next read (S9xUpdateSrtcTime) adds the time the board was off.
+    * Relative to time() rather than an absolute stamp, so it also holds where
+    * time() is not the board's clock (the host harness). */
+   rtc.system_timestamp = time(NULL) - (time_t)elapsed_s;
+}
+
+void S9xSRTCSeed(int year, int month, int day, int hour, int minute, int second)
+{
+   if (year < 1900 || year > 2199 || month < 1 || month > 12)
+      return;
+   rtc.data[0]  = second % 10;
+   rtc.data[1]  = second / 10;
+   rtc.data[2]  = minute % 10;
+   rtc.data[3]  = minute / 10;
+   rtc.data[4]  = hour % 10;
+   rtc.data[5]  = hour / 10;
+   rtc.data[6]  = day % 10;
+   rtc.data[7]  = day / 10;
+   rtc.data[8]  = month;
+   rtc.data[9]  = year % 10;
+   rtc.data[10] = (year / 10) % 10;
+   rtc.data[11] = 9 + (year - 1900) / 100;   /* 9 = 19xx, A = 20xx, B = 21xx */
+   rtc.data[12] = S9xSRTCComputeDayOfWeek();
+   rtc.index = -1;
+   rtc.mode  = MODE_READ;
+   /* Counting, as after the game itself has loaded the clock (S9xSetSRTC). */
+   rtc.count_enable     = true;
+   rtc.needs_init       = false;
+   rtc.system_timestamp = time(NULL);
+}
