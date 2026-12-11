@@ -1,6 +1,6 @@
 # CHANGELOG
 
-**v0.11** adds support for the Pico Computer 3 and a PCB for the Waveshare RP2350-PiZero, and fixes picture drop-outs and flickering lines in DVI mode on boards with HSTX video.
+**v0.12** adds an optional real-time clock on the Adafruit Fruit Jam, which keeps the in-game clocks of Far East of Eden Zero and Dai Kaijuu Monogatari II running while the board is off.
 
 # General Info
 
@@ -16,7 +16,7 @@
 >
 > It gains very little — the bottleneck is PSRAM bandwidth, not the CPU clock, so most games run at essentially the same speed as at the default 384 MHz. It raises the core voltage, makes the chip run considerably hotter, and can overheat, destabilise or permanently damage the RP2350 and the board it is on. It is off by default and exists for experimenting only. Enabling it is entirely at your own risk; the author accepts no responsibility for any damage.
 
-# Next release
+# v0.12
 
 ## What's new
 
@@ -24,6 +24,10 @@
 - **Game clocks keep running.** With the clock fitted, the in-game calendars of Far East of Eden Zero and Dai Kaijuu Monogatari II keep running while the board is off, as on the original cartridges.
 - **Dai Kaijuu Monogatari II remembers its clock.** Its clock is now kept in the battery save, also on boards without the real-time clock, instead of starting over at every power-up.
 - Files written to the SD card get the current date and time when the clock is fitted.
+
+## Other changes
+
+- Includes the changes of v0.11_bl, which was built for pico-bootLoader only: attract mode for pico-bootLoader, and Pico SDK 2.3.1.
 
 # v0.11_bl
 
