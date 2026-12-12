@@ -57,6 +57,9 @@ void S9xSPC7110RTCImport (const uint8_t *in, uint32_t elapsed_s);
 /* Sets a cart that has no clock yet to this date and time, running, in 24-hour
  * mode. year 1990-2089, month 1-12, day 1-31, wday 0 = Sunday. */
 void S9xSPC7110RTCSeed (int year, int month, int day, int hour, int minute, int second, int wday);
+/* Sets only the date and time registers (0-12), leaving the control registers
+ * as the game left them: for a restored clock that must be brought up to date. */
+void S9xSPC7110RTCSetTime (int year, int month, int day, int hour, int minute, int second, int wday);
 #define SPC7110_RTC_BYTES 20
 
 /* Decompression FIFO. A read pops one byte; bank $50 and $4800 both land here.

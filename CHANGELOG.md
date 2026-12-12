@@ -16,6 +16,12 @@
 >
 > It gains very little — the bottleneck is PSRAM bandwidth, not the CPU clock, so most games run at essentially the same speed as at the default 384 MHz. It raises the core voltage, makes the chip run considerably hotter, and can overheat, destabilise or permanently damage the RP2350 and the board it is on. It is off by default and exists for experimenting only. Enabling it is entirely at your own risk; the author accepts no responsibility for any damage.
 
+# Next release
+
+## Fixes
+
+- **Game clocks after updating from v0.11 or older.** With the real-time clock fitted, the in-game clock of Far East of Eden Zero or Dai Kaijuu Monogatari II stayed at the time of the last save made with the older version. It is now set to the board's date and time. If you have already played on v0.12, set the date once in the game.
+
 # v0.12
 
 ## What's new

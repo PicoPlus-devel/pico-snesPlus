@@ -1200,6 +1200,9 @@ static void fps_overlay_strip_hook(uint16_t *strip, int stride,
  * board's date and time. The flag matters because builds before it accept
  * these trailers, and write bytes 5-7 back as 0 while copying bytes 24-27
  * through: without the flag a session on such a build would be counted twice.
+ * A trailer without the flag (a save from v0.7-v0.11, or from a board without
+ * a clock) says nothing about how long the board was off, so a board with a
+ * clock sets the cart clock to its own date and time instead.
  *
  * Without a board clock the cart clocks still survive a power cycle but stand
  * still while the board is off, and an SPC7110 cart with no clock yet starts
@@ -1286,37 +1289,61 @@ static uint32_t snes_rtc_elapsed(const uint8_t *t, time_t now)
     return d > SNES_RTC_ELAPSED_MAX ? SNES_RTC_ELAPSED_MAX : d;
 }
 
-static void snes_rtc_import(const uint8_t *t, const char *magic)
-{
-    uint32_t elapsed = snes_rtc_elapsed(t, frens_rtc_now());
-#if ENABLE_SPC7110
-    if (Settings.SPC7110RTC)
-        S9xSPC7110RTCImport(t + 8, elapsed);
-    else
-#endif
-        S9xSRTCImport(t + 8, elapsed);
-    printf("SRAM: %.4s clock restored, advanced %lu s since the save\n", magic, (unsigned long)elapsed);
-}
-
 /* A cart with no clock yet starts at the board's date and time, when the board
- * has a clock. */
-static void snes_rtc_seed(void)
+ * has a clock. timeOnly: a restored clock that is only behind, so the SPC7110's
+ * control registers stay as the game left them (the S-RTC has none to keep). */
+static void snes_rtc_seed(bool timeOnly)
 {
     time_t now = frens_rtc_now();
     if (now <= 0) return;
     struct tm t;
     frens_rtc_to_tm(now, &t);
 #if ENABLE_SPC7110
-    if (Settings.SPC7110RTC)
-        S9xSPC7110RTCSeed(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
-                          t.tm_hour, t.tm_min, t.tm_sec, t.tm_wday);
-    else
+    if (Settings.SPC7110RTC) {
+        if (timeOnly)
+            S9xSPC7110RTCSetTime(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+                                 t.tm_hour, t.tm_min, t.tm_sec, t.tm_wday);
+        else
+            S9xSPC7110RTCSeed(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+                              t.tm_hour, t.tm_min, t.tm_sec, t.tm_wday);
+    } else
 #endif
     if (Settings.SRTC)
         S9xSRTCSeed(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
     else
         return;
     printf("SRAM: cart clock set from the board's clock\n");
+}
+
+static void snes_rtc_import(const uint8_t *t, const char *magic)
+{
+    time_t now = frens_rtc_now();
+    uint32_t elapsed = snes_rtc_elapsed(t, now);
+#if ENABLE_SPC7110
+    if (Settings.SPC7110RTC)
+        S9xSPC7110RTCImport(t + 8, elapsed);
+    else
+#endif
+        S9xSRTCImport(t + 8, elapsed);
+    /* No board time in the trailer: an older build (or a board without a
+     * clock) wrote it, and the cart clock stood still while the board was off,
+     * so it is behind by an unknown amount. With a board clock now, set it to
+     * the board's time: what a cart whose battery kept counting would show.
+     * The import above keeps the chip's own state; only the time is replaced,
+     * and not at all when the game had stopped the clock (SPC7110 CR0 hold or
+     * CR2 reset/stop, registers 13 and 15; S-RTC count enable, byte 1). */
+    const uint8_t *chip = t + 8;
+#if ENABLE_SPC7110
+    bool stopped = Settings.SPC7110RTC ? ((chip[13] & 1) || (chip[15] & 3)) : !chip[1];
+#else
+    bool stopped = !chip[1];
+#endif
+    if (!(t[5] & SNES_RTC_FLAG_STAMP) && now > 0 && !stopped) {
+        printf("SRAM: %.4s clock saved without the board's time\n", magic);
+        snes_rtc_seed(true);
+        return;
+    }
+    printf("SRAM: %.4s clock restored, advanced %lu s since the save\n", magic, (unsigned long)elapsed);
 }
 
 /* Reads the battery region and, for a cart with a clock, its trailer. Returns
@@ -1378,7 +1405,7 @@ static void snes_load_sram(void)
     if (Memory.SRAMSize != 0)                         /* else no battery */
         rtcRestored = snes_load_sram_file(rtcMagic);
     if (rtcMagic && !rtcRestored)
-        snes_rtc_seed();
+        snes_rtc_seed(false);
 }
 
 static void snes_save_sram(void)
