@@ -23,6 +23,10 @@
 - **Adafruit Fruit Jam Touch Deck.** The emulator now runs on an Adafruit Fruit Jam with the [Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) display instead of a monitor. Choose how the game fills the display with Screen Mode: original size, 8:7 or full width. Sound comes from the speaker or the headphone jack of the Fruit Jam. See [Supported hardware](https://github.com/PicoPlus-devel/pico-snesPlus#supported-hardware).
 - **USB controllers.** A USB controller that briefly stopped responding stayed unresponsive until it was plugged in again. It now recovers by itself.
 
+## Fixes
+
+- **Game clocks after updating from v0.11 or older.** With the real-time clock fitted, the in-game clock of Far East of Eden Zero or Dai Kaijuu Monogatari II stayed at the time of the last save made with the older version. It is now set to the board's date and time. If you have already played on v0.12, set the date once in the game.
+
 # v0.12
 
 ## What's new

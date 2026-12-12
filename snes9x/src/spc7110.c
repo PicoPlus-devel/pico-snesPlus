@@ -557,6 +557,17 @@ void S9xSPC7110RTCSeed (int year, int month, int day, int hour, int minute, int 
 		return;
 	if(year < 1990 || year > 2089)
 		return;  /* outside what the chip's two year digits can mean */
+	S9xSPC7110RTCSetTime(year, month, day, hour, minute, second, wday);
+	memory_cartrtc_write(13, 0);     /* CR0: not held */
+	memory_cartrtc_write(15, 0x04);  /* CR2: running, 24-hour */
+}
+
+void S9xSPC7110RTCSetTime (int year, int month, int day, int hour, int minute, int second, int wday)
+{
+	if(!Settings.SPC7110RTC)
+		return;
+	if(year < 1990 || year > 2089)
+		return;  /* outside what the chip's two year digits can mean */
 	year %= 100;
 
 	memory_cartrtc_write( 0, second % 10);
@@ -572,8 +583,6 @@ void S9xSPC7110RTCSeed (int year, int month, int day, int hour, int minute, int 
 	memory_cartrtc_write(10, year % 10);
 	memory_cartrtc_write(11, year / 10);
 	memory_cartrtc_write(12, wday % 7);
-	memory_cartrtc_write(13, 0);     /* CR0: not held */
-	memory_cartrtc_write(15, 0x04);  /* CR2: running, 24-hour */
 	spc7110_rtc_last_us = 0;
 	spc7110_rtc_acc_us  = 0;
 }

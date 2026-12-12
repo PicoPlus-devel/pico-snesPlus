@@ -761,6 +761,32 @@ static uint32_t rtc_trailer_elapsed(const uint8_t *t, uint64_t wall)
     return d > max ? max : d;
 }
 
+/* main.cpp's snes_rtc_seed: a cart with no clock yet starts at the board's.
+ * time_only: a restored clock that is only behind (SPC7110 control registers kept). */
+static void rtc_seed(uint64_t wall, int time_only)
+{
+    if (!wall) return;
+    time_t w = (time_t)wall;
+    struct tm t;
+    gmtime_r(&w, &t);
+#if ENABLE_SPC7110
+    if (Settings.SPC7110RTC) {
+        if (time_only)
+            S9xSPC7110RTCSetTime(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+                                 t.tm_hour, t.tm_min, t.tm_sec, t.tm_wday);
+        else
+            S9xSPC7110RTCSeed(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
+                              t.tm_hour, t.tm_min, t.tm_sec, t.tm_wday);
+    } else
+#endif
+    if (Settings.SRTC)
+        S9xSRTCSeed(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
+    else
+        return;
+    printf("SRAM: cart clock seeded from RTC_WALL %04d-%02d-%02d %02d:%02d:%02d\n",
+           t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
+}
+
 static void rtc_trailer_import(const uint8_t *t, uint64_t wall)
 {
     uint32_t elapsed = rtc_trailer_elapsed(t, wall);
@@ -770,28 +796,21 @@ static void rtc_trailer_import(const uint8_t *t, uint64_t wall)
     else
 #endif
         S9xSRTCImport(t + 8, elapsed);
-    printf("SRAM: %.4s clock restored, %u s on since the save\n", (const char *)t, elapsed);
-}
-
-/* main.cpp's snes_rtc_seed: a cart with no clock yet starts at the board's. */
-static void rtc_seed(uint64_t wall)
-{
-    if (!wall) return;
-    time_t w = (time_t)wall;
-    struct tm t;
-    gmtime_r(&w, &t);
+    /* main.cpp: a trailer without the board's time (an older build) is behind
+     * by an unknown amount; with a board clock, take the board's time, unless
+     * the game had stopped the clock. */
+    const uint8_t *chip = t + 8;
 #if ENABLE_SPC7110
-    if (Settings.SPC7110RTC)
-        S9xSPC7110RTCSeed(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday,
-                          t.tm_hour, t.tm_min, t.tm_sec, t.tm_wday);
-    else
+    int stopped = Settings.SPC7110RTC ? ((chip[13] & 1) || (chip[15] & 3)) : !chip[1];
+#else
+    int stopped = !chip[1];
 #endif
-    if (Settings.SRTC)
-        S9xSRTCSeed(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
-    else
+    if (!(t[5] & 1) && wall && !stopped) {
+        printf("SRAM: %.4s clock saved without the board's time\n", (const char *)t);
+        rtc_seed(wall, 1);
         return;
-    printf("SRAM: cart clock seeded from RTC_WALL %04d-%02d-%02d %02d:%02d:%02d\n",
-           t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
+    }
+    printf("SRAM: %.4s clock restored, %u s on since the save\n", (const char *)t, elapsed);
 }
 
 int main(int argc, char **argv)
@@ -936,7 +955,7 @@ int main(int argc, char **argv)
             }
         }
         if (rtc_magic && !rtc_restored)
-            rtc_seed(rtc_wall);
+            rtc_seed(rtc_wall, 0);
     }
 
     if (!S9xInitDisplay()) { fprintf(stderr, "Display init failed\n"); return 1; }
