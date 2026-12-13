@@ -4,6 +4,8 @@
 
 # General Info
 
+Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck.
+
 [Binaries for each configuration are at the end of this page](#downloads___).
 
 [See the Supported hardware and SD card setup sections in the README for how to install and wire up your board.](https://github.com/PicoPlus-devel/pico-snesPlus#supported-hardware)
