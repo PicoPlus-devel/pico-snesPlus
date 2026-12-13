@@ -37,7 +37,7 @@ if(NOT PICO_BOARD)
     set(PICO_BOARD pico2 CACHE STRING "Board type")
 endif()
 if(PICO_PLATFORM STREQUAL "rp2040")
-    message(FATAL_ERROR "pico-snesPlus requires RP2350 with PSRAM. Pick a HW_CONFIG that selects an RP2350 board (2, 8, 13, 14, 15, 17, 18).")
+    message(FATAL_ERROR "pico-snesPlus requires RP2350 with PSRAM. Pick a HW_CONFIG that selects an RP2350 board (2, 8, 13, 14, 15, 17, 18, 19).")
 endif()
 if(NOT PSRAM_CS_PIN OR PSRAM_CS_PIN EQUAL 0)
     message(FATAL_ERROR "pico-snesPlus requires PSRAM. Selected board has no PSRAM_CS_PIN.")
@@ -123,7 +123,8 @@ endif()
 # Directory-scoped so it reaches the snes9x_core build (gfx.c/ppu.c carry a
 # force-lores guard that contains mode 5/6/interlace writes to the strips).
 option(RENDER_TO_FB "Strip-render snes9x via SRAM strips into the HSTX framebuffer" ON)
-if(RENDER_TO_FB AND DEFINED GPIOHSTXD0)
+# The LCD back-end (FRENS_LCD, HW_CONFIG 19) has the same RGB555 framebuffer.
+if(RENDER_TO_FB AND (DEFINED GPIOHSTXD0 OR FRENS_LCD))
     add_definitions(-DRENDER_TO_FB=1)
     message(STATUS "RENDER_TO_FB=1 — snes9x renders directly into the HSTX framebuffer")
 elseif(RENDER_TO_FB)
@@ -446,8 +447,9 @@ endif()
 # refresh. Supersedes PACE_SOFT_60FPS for NTSC; keeps its throughput because
 # only group starts are aligned. Without it the strip tear guard still caps
 # tearing at one seam per refresh. See paceFrame in main.cpp.
+# Not on the LCD (FRENS_LCD): there is no beam to steer against; display_sync.h times the sends.
 option(PACE_VSYNC_PHASE "Vsync-phase pacing of frameskip groups (strip renderer)" ON)
-if(PACE_VSYNC_PHASE AND RENDER_TO_FB)
+if(PACE_VSYNC_PHASE AND RENDER_TO_FB AND NOT FRENS_LCD)
     target_compile_definitions(${projectname} PRIVATE PACE_VSYNC_PHASE=1)
     message(STATUS "PACE_VSYNC_PHASE enabled — frameskip groups paced on the refresh grid")
 endif()
