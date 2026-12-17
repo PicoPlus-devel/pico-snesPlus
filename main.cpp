@@ -216,7 +216,7 @@ int8_t g_settings_visibility_snes[MOPT_COUNT] = {
     [MOPT_FONT_COLOR]               = 1,                  /* Font Color */
     [MOPT_FONT_BACK_COLOR]          = 1,                  /* Font Back Color */
     [MOPT_FRUITJAM_VUMETER]         = ENABLE_VU_METER,    /* VU Meter */
-    [MOPT_FRUITJAM_VOLUME_CONTROL]  = (HW_CONFIG == 8 || HW_CONFIG == 19),   /* Fruit Jam Volume Control */
+    [MOPT_VOLUME_CONTROL]           = FRENS_VOLUME_CONTROL, /* Volume (DAC or PWM output) */
     [MOPT_DMG_PALETTE]              = 0,                  /* DMG Palette — NES/GB only */
     [MOPT_BORDER_MODE]              = 0,                  /* Border Mode — GB only */
     [MOPT_RAPID_FIRE_ON_A]          = 1,                  /* Rapid Fire on A */
