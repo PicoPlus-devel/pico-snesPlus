@@ -975,18 +975,34 @@ S9X_COLD_INIT void SuperFXROMMap(void)
  * derived explicitly (ROM blocks -> MAP_NONE). BW-RAM aliases into Memory.SRAM;
  * SA-1 I-RAM lives at FillRAM[0x3000] (shared with the SuperFX GSU register
  * window, but the two chips are mutually exclusive). */
-/* SRAM-first with PSRAM fallback; the boot log prints the tier, like the
- * render strips in port_glue.cpp. */
-S9X_COLD_INIT static uint8_t** SA1AllocMap(const char* name)
+/* SRAM-first with PSRAM fallback, or PSRAM-first with SRAM fallback when
+ * sram_first is false; the boot log prints the tier, like the render strips
+ * in port_glue.cpp. */
+S9X_COLD_INIT static uint8_t** SA1AllocMap(const char* name, bool sram_first)
 {
    const size_t bytes = MEMMAP_NUM_BLOCKS * sizeof(uint8_t*);
-   uint8_t** p = (uint8_t**) port_alloc_sram(bytes);
-   if (p)
-      printf("%s (%u B) in SRAM\n", name, (unsigned) bytes);
+   uint8_t** p;
+   if (sram_first)
+   {
+      p = (uint8_t**) port_alloc_sram(bytes);
+      if (p)
+         printf("%s (%u B) in SRAM\n", name, (unsigned) bytes);
+      else
+      {
+         p = (uint8_t**) port_alloc_psram(bytes);
+         printf("%s (%u B) in PSRAM (SRAM heap full)\n", name, (unsigned) bytes);
+      }
+   }
    else
    {
       p = (uint8_t**) port_alloc_psram(bytes);
-      printf("%s (%u B) in PSRAM (SRAM heap full)\n", name, (unsigned) bytes);
+      if (p)
+         printf("%s (%u B) in PSRAM\n", name, (unsigned) bytes);
+      else
+      {
+         p = (uint8_t**) port_alloc_sram(bytes);
+         printf("%s (%u B) in SRAM (no PSRAM)\n", name, (unsigned) bytes);
+      }
    }
    return p;
 }
@@ -1005,12 +1021,17 @@ S9X_COLD_INIT void SA1ROMMap(void)
    /* Pico port: SA1.Map/WriteMap (16 KB each) are allocated on demand here —
     * this is the first code to touch them and only runs for SA-1 carts. They
     * used to be inline arrays in the SSA1 struct, costing 32 KB of static
-    * SRAM for EVERY game (which pushed the render strips into PSRAM). SRAM-
-    * first with a PSRAM fallback, like Memory.Map. Allocate once, reuse. */
+    * SRAM for EVERY game (which pushed the render strips into PSRAM). The
+    * read map is SRAM-first with a PSRAM fallback, like Memory.Map: every
+    * SA-1 opcode fetch goes through it. The write map goes to PSRAM: SA-1
+    * writes are far fewer, and in SRAM both maps would leave too little for
+    * the render strips allocated after them (with the whole SRAM heap claimed
+    * at start-up, both would fit, and three of the four strips would not).
+    * Allocate once, reuse. */
    if (!SA1.Map)
-      SA1.Map = SA1AllocMap("SA1.Map");
+      SA1.Map = SA1AllocMap("SA1.Map", true);
    if (!SA1.WriteMap)
-      SA1.WriteMap = SA1AllocMap("SA1.WriteMap");
+      SA1.WriteMap = SA1AllocMap("SA1.WriteMap", false);
 
    /* Banks 00->3f and 80->bf (main-CPU view) */
    for (c = 0; c < 0x400; c += 16)

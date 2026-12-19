@@ -1,6 +1,6 @@
 # CHANGELOG
 
-**v0.12** adds an optional real-time clock on the Adafruit Fruit Jam, which keeps the in-game clocks of Far East of Eden Zero and Dai Kaijuu Monogatari II running while the board is off.
+**v0.13** adds support for the Adafruit Fruit Jam Touch Deck, extends the volume setting to more boards, lets USB controllers recover by themselves when they briefly stop responding, and fixes the in-game clocks after an update from v0.11 or older.
 
 # General Info
 
@@ -24,6 +24,7 @@ Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck.
 
 - **Adafruit Fruit Jam Touch Deck.** The emulator now runs on an Adafruit Fruit Jam with the [Fruit Jam Touch Deck 2.8"](https://www.adafruit.com/product/6562) display instead of a monitor. Choose how the game fills the display with Screen Mode: original size, 8:7 or full width. Sound comes from the speaker or the headphone jack of the Fruit Jam. See [Supported hardware](https://github.com/PicoPlus-devel/pico-snesPlus#supported-hardware).
 - **USB controllers.** A USB controller that briefly stopped responding stayed unresponsive until it was plugged in again. It now recovers by itself.
+- **Volume.** *Fruit Jam Volume Control* in the settings menu is now called *Volume* and also sets the level of the Feather RP2350 with the TLV320DAC3100 and the audio jack of the Olimex RP2040-PICO-PC. A short tune plays while it is selected, so you can hear the level.
 
 ## Fixes
 
