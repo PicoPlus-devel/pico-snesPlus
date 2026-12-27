@@ -38,7 +38,6 @@
 FRENS_ATTRACT_DIRS_PSRAM("/roms/SNES");
 #include "FrensFonts.h"
 #include "romflash.h"
-#include "progress_bar.h"
 #include "settings.h"
 #include "menu.h"
 #include "menu_settings.h"
@@ -1008,27 +1007,9 @@ static void audio_watchdog_tick(void)
 }
 #endif
 
-/* Decimal conversion for the flash status line. snprintf lives in flash and
- * pulls in a lot of machinery; this is three lines and stays SRAM-resident
- * with the rest of that path. Returns the number of characters written. */
-static int snes_u32_to_dec(char *out, uint32_t v)
-{
-    char tmp[10];
-    int  n = 0;
-    do { tmp[n++] = (char)('0' + (v % 10)); v /= 10; } while (v);
-    for (int i = 0; i < n; i++) out[i] = tmp[n - 1 - i];
-    return n;
-}
-
-#if HSTX
-/* Progress bar during a ROM-to-flash write. Must be SRAM-resident: core1 is
- * still servicing scan-out while XIP is off, and progress_bar_draw() is
- * __not_in_flash_func for the same reason. Colours are RGB555 literals so
- * nothing is read from a palette in flash. */
-#define PB_COL_BORDER 0x0000u   /* black  */
-#define PB_COL_EMPTY  0x7FFFu   /* white  */
-#define PB_COL_FILL   0x03E0u   /* green  */
-
+/* Progress screen during a ROM-to-flash write. romflash.cpp puts QMI M0 back
+ * to a working timing inside every erase/program, so the drawing always runs
+ * against healthy flash. */
 static void snes_romflash_progress(int phase, uint32_t done, uint32_t total)
 {
     /* Erase is the long pole (~30 s of a ~45 s write), so give it most of the
@@ -1043,26 +1024,9 @@ static void snes_romflash_progress(int phase, uint32_t done, uint32_t total)
     if (pct == last && done != total) return;
     last = pct;
 
-    /* Phase plus KB, so the screen says something useful while the bar sits
-     * on the same percentage for a few seconds during a block erase. Built
-     * with no printf: this runs between bootrom flash calls and stays
-     * SRAM-only on principle. */
-    char st[32];
-    const char *what = (phase == SNES_ROMFLASH_ERASE) ? "Erasing " : "Writing ";
-    int n = 0;
-    while (what[n] && n < 12) { st[n] = what[n]; n++; }
-    uint32_t kb = done / 1024u, tkb = total / 1024u;
-    n += snes_u32_to_dec(st + n, kb);
-    st[n++] = '/';
-    n += snes_u32_to_dec(st + n, tkb);
-    st[n++] = ' '; st[n++] = 'K'; st[n++] = 'B'; st[n] = 0;
-    progress_bar_draw_status(st, PB_COL_EMPTY, PB_COL_BORDER);
-
-    progress_bar_draw(pct, 100, PB_COL_FILL, PB_COL_EMPTY, PB_COL_BORDER);
+    /* One bar for both phases: the numbers count the whole job. */
+    Frens::flashProgressUpdate((uint32_t)((uint64_t)total * pct / 100u), total);
 }
-#else
-static void snes_romflash_progress(int, uint32_t, uint32_t) {}
-#endif
 
 static bool snes9x_load_rom(uintptr_t rom_ptr, size_t romsize, bool read_only)
 {
@@ -2105,25 +2069,22 @@ int main()
                  * surprise -- and the user may simply have picked the wrong
                  * cart. No means straight back to the menu, nothing written. */
                 const char *shortName = Frens::GetfileNameFromFullPath(selectedRom);
-                char sizeLine[40];
-                snprintf(sizeLine, sizeof(sizeLine), "%u KB - takes about a minute",
+                char sizeLine[80];
+                snprintf(sizeLine, sizeof(sizeLine), "Writing %u KB takes about a minute. The board restarts when it is done.",
                          (unsigned)(romsize / 1024));
-                if (!menuConfirmPrompt("This cart is too big for RAM and",
-                                       "must be written to flash first.",
+                if (!menuConfirmPrompt("Write this game to flash memory?",
+                                       "It is too big for RAM.",
                                        sizeLine)) {
                     printf("romflash: user declined the write\n");
                     selectedRom[0] = 0;
                     continue;
                 }
 
-                /* Leave a notice on screen; the bar is drawn over it. */
-                menuNoticeScreen("Writing to flash memory", shortName,
-                                 "Do not power off.",
-                                 "The console restarts when done.");
-                progress_bar_draw(0, 100, PB_COL_FILL, PB_COL_EMPTY, PB_COL_BORDER);
+                Frens::flashProgressBegin("Writing game to flash memory", shortName);
 
                 if (!snes_romflash_program(selectedRom, romsize,
                                            snes_romflash_progress)) {
+                    Frens::flashProgressEnd(false);
                     snprintf(ErrorMessage, ERRORMESSAGESIZE, "Flash write failed");
                     selectedRom[0] = 0;
                     continue;

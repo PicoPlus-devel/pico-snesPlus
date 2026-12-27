@@ -314,9 +314,11 @@ How it works, and what to expect:
 
 ## Metadata
 
-The emulator can display box art and a short text description for each ROM when a metadata pack is present on the SD card. With the pack installed, pressing **START** on a ROM in the file browser displays its metadata; the screensaver also shows random box art.
+Download the [metadata pack](https://github.com/PicoPlus-devel/pico-snesPlus/releases/latest/download/SNESMetadata.zip) and extract its contents to the root of the SD card. It contains box art and game information for most officially released games. The menu shows them for the selected game; press **START** for the full description. The screensaver shows random box art.
 
-A metadata pack can be downloaded from the [releases page](https://github.com/PicoPlus-devel/pico-snesPlus/releases) and extracted to the root of the SD card. It is installed under:
+Copying the pack with a card reader is much faster than with [USB drive mode](#usb-drive-mode). Games are recognized by their contents, so the file name does not matter.
+
+The pack is installed under:
 
 ```
 /metadata/SNES/
@@ -324,11 +326,21 @@ A metadata pack can be downloaded from the [releases page](https://github.com/Pi
 └── descr/    (text descriptions, named by ROM CRC32)
 ```
 
-<img width="1920" height="1080" alt="Screenshot 2026-07-18 13-40-02" src="https://github.com/user-attachments/assets/4e0a064f-6fd7-48c9-971e-4cc5fc72aefe" />
-
-
 ***
 
+
+## Graphical menu
+
+![The graphical menu: list of games, game information, settings during a game and splash screen](assets/screenshots/menu.png)
+
+- The list shows the box art and details of the selected game. This requires the [metadata pack](#metadata); without it a QR code with the download link of the pack is shown. With **Box art in list** in the settings menu turned off, the list uses the full width of the screen; START still shows the game information.
+- The settings, the screens opened from them and messages open in a panel. During a game, the game remains visible around and through the panel.
+- The colors are selected with **Theme** in the settings menu: *Dark*, *Light* or *NES grey*.
+- A short tune is played with the splash screen, and the line under the title ends in a firework on its last chord. After that the title changes color. The menu then opens as a circle from the firework. On HDMI and DVI it starts 4 seconds after the video signal, because a monitor needs a few seconds before it shows a picture. Any button closes the splash screen and ends the tune. The tune can be turned off with **Startup tune** in the settings menu.
+- With **Button clicks** in the settings menu, a short click is heard when a button is pressed in the menu. It is off by default.
+- **System info** in the settings menu shows the version, the board the program was built for, a QR code that links to this repository, and the available space and size of the SD card, the flash memory and, when it is fitted, PSRAM.
+
+***
 
 ## Menu and in-game controls
 
@@ -338,18 +350,18 @@ In the menu:
 - **A**: open folder / start the selected game.
 - **B**: back to the parent folder.
 - **X**: open the [recently played list](#recently-played-games).
-- **Start**: show game metadata and box art.
+- **Start**: show the box art and game information.
 - **Select**: open the settings menu.
 
 In game:
 
-- **Select + Start** opens the settings menu. From there you can quit to the ROM menu (which writes the cartridge's battery save to the SD card), reset the game, or change settings: screen mode (8:7 or 1:1, with or without scanlines), frame rate display, audio on/off, frame skip, rapid-fire on A/B, font colors, the controller test screen, and board-specific options such as the volume of the speaker or audio jack on the Fruit Jam, the Feather RP2350 with the TLV320DAC3100 and the Olimex RP2040-PICO-PC (a short tune plays while it is selected) and the NeoPixel VU meter on the Fruit Jam. Settings are remembered across restarts.
+- **Select + Start** opens the settings menu. From there you can quit to the ROM menu (which writes the cartridge's battery save to the SD card), reset the game, or change settings: screen mode (8:7 or 1:1, with or without scanlines), frame rate display, audio on/off, frame skip, rapid-fire on A/B, the [theme](#graphical-menu), the controller test screen, and board-specific options such as the volume of the speaker or audio jack on the Fruit Jam, the Feather RP2350 with the TLV320DAC3100 and the Olimex RP2040-PICO-PC (a short tune plays while it is selected) and the NeoPixel VU meter on the Fruit Jam. Settings are remembered across restarts.
 
 The **frame rate display** shows three values in the top-left corner: the number of frames emulated in the last second (60 is full speed), `R`, how often the picture has had to resynchronise with the display since start-up, and `F`, how many frames are skipped after each one drawn. S-DD1 games add two more; see [S-DD1](#s-dd1).
 
 Three entries are offered only when the settings menu is opened from the ROM browser, not from a running game: the [recently played list](#recently-played-games), [USB drive mode](#usb-drive-mode) and, on a Fruit Jam with the [real-time clock](#real-time-clock), **Date & time**.
 
-**Overscan fix in menu** is meant for TVs that cut off the edges of the picture: **Rows** leaves the top and bottom text rows of the menus blank, **Rows & columns** also leaves the first and last columns blank. The effect is shown while the setting is changed, and it applies to the menus only, not to the game picture. The color palette is shown only while one of the two menu color entries is selected, which leaves room for more entries on one page. In the settings menu, press SELECT on any setting to jump straight to the SAVE/CANCEL/DEFAULT row. Changes are only applied when **SAVE** is selected.
+**Overscan fix in menu** is meant for TVs that cut off the edges of the picture: **Rows** leaves the top and bottom text rows of the menus blank, **Rows & columns** also leaves the first and last columns blank. The effect is shown while the setting is changed, and it applies to the menus only, not to the game picture. In the settings menu, press SELECT on any setting to jump straight to the SAVE/CANCEL/DEFAULT row. Changes are only applied when **SAVE** is selected.
 
 ***
 
@@ -464,7 +476,7 @@ The bundled snes9x core also compiles natively on Linux. [tools/host-harness](to
 
 ## Use of AI
 
-The port of the Snes9x core to the RP2350, the coprocessor work (Super FX, DSP, SA-1, C4, OBC1, S-RTC, S-DD1, SPC7110), and the performance and stability tuning were developed with the help of [Anthropic Claude](https://www.anthropic.com/claude) (Opus 4.7, Opus 4.8, Opus 5, Opus 5.5 and Fable).
+The port of the Snes9x core to the RP2350, the coprocessor work (Super FX, DSP, SA-1, C4, OBC1, S-RTC, S-DD1, SPC7110), and the performance and stability tuning were developed with the help of [Anthropic Claude](https://www.anthropic.com/claude) (Opus 4.7, Opus 4.8, Opus 5, Opus 5.5, Opus 5.6 and Fable). The graphical menu, with its splash picture and tune, was made with it as well.
 
 ## License
 
