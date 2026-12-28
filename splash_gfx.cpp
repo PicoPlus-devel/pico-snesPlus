@@ -22,6 +22,7 @@ void splashPage(MenuGfx::Splash &page)
         {nullptr, "DynaMight"},
     };
     page.picture = &splashPicture;
+    page.clip = &splashPictureClip;
     page.title = "Pico-SNES+";
     page.subtitle = "Super Nintendo";
     page.credits = credits;
