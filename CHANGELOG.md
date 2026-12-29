@@ -41,6 +41,7 @@ See [Graphical menu](https://github.com/PicoPlus-devel/pico-snesPlus/blob/main/R
 - **Xbox One and Xbox 360 controllers.** The menu showed the names of the A and B buttons the wrong way round.
 - **Quit game and Reset game** in the settings menu no longer react to LEFT and RIGHT, only to the play button.
 - RP2350 boards: the sound of a WAV file played in the menu no longer has a very short gap every six seconds.
+- When the board was reset while it read the SD card, the card was sometimes not found until the next reset.
 
 # v0.13
 
