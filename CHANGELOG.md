@@ -1,6 +1,6 @@
 # CHANGELOG
 
-**v0.14** adds a graphical menu, with the box art and details of the selected game beside the list, settings that open over the running game, three color themes and a splash screen with a tune.
+**v1.0** adds a graphical menu, with the box art and details of the selected game beside the list, settings that open over the running game, three color themes and a splash screen with a tune.
 
 # General Info
 
@@ -18,7 +18,7 @@ Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck.
 >
 > It gains very little — the bottleneck is PSRAM bandwidth, not the CPU clock, so most games run at essentially the same speed as at the default 384 MHz. It raises the core voltage, makes the chip run considerably hotter, and can overheat, destabilise or permanently damage the RP2350 and the board it is on. It is off by default and exists for experimenting only. Enabling it is entirely at your own risk; the author accepts no responsibility for any damage.
 
-# v0.14
+# v1.0
 
 ## What's new
 
