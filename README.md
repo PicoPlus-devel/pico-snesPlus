@@ -24,6 +24,39 @@ All eight are RP2350 boards with 8 MB of PSRAM, which this emulator requires: a 
 
 See [CHANGELOG.md](CHANGELOG.md) for release notes and per-board download links.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td><img width="400" alt="The list of games, with the box art and details of Super Mario Kart beside it" src="assets/screenshots/list.png" /></td>
+    <td><img width="400" alt="The settings menu over a running game" src="assets/screenshots/settings.png" /></td>
+  </tr>
+  <tr>
+    <td align="center">Game list with box art</td>
+    <td align="center">Settings over the running game</td>
+  </tr>
+  <tr>
+    <td><img width="400" alt="The splash screen, with a game playing on a television" src="assets/screenshots/splash.png" /></td>
+    <td><img width="400" alt="Super Mario Kart on the emulator" src="assets/screenshots/game.png" /></td>
+  </tr>
+  <tr>
+    <td align="center">Splash screen</td>
+    <td align="center">Super Mario Kart</td>
+  </tr>
+</table>
+
+The menu is described under [Graphical menu](#graphical-menu).
+
+***
+
+## Getting started
+
+1. **Choose a configuration.** The possible configurations are listed under [Supported hardware](#supported-hardware), with the file name for each board and a link to the wiring instructions. An RP2350 board with 8 MB of PSRAM is required.
+2. **Flash the emulator.** Download the `.uf2` for your configuration from the same table or from the [Releases](https://github.com/PicoPlus-devel/pico-snesPlus/releases/latest) page. Hold BOOTSEL, connect the board over USB, and copy the `.uf2` onto the `RP2350` drive that appears.
+3. **Prepare the SD card.** Format a microSD card as FAT32 (recommended) or exFAT and copy the games (`.smc`, `.sfc`) to `/roms/SNES`; see [SD card setup](#sd-card-setup). The games are not part of this project, and holding the rights to them is the user's responsibility.
+4. **Add metadata (optional).** The metadata pack adds box art and information about the games; see [Metadata](#metadata).
+5. **Play.** Insert the card, connect a controller and power on the board. In the menu, **UP** and **DOWN** choose a game, **A** starts it, **START** shows information about it, and **SELECT** opens the settings menu. During a game, **SELECT** + **START** opens the settings menu, which also has the entry to quit the game. Quit the game before switching off the board: saves are written to the SD card at that moment.
+
 ***
 
 ## Status and limitations
@@ -315,6 +348,8 @@ How it works, and what to expect:
 ## Metadata
 
 Download the [metadata pack](https://github.com/PicoPlus-devel/pico-snesPlus/releases/latest/download/SNESMetadata.zip) and extract its contents to the root of the SD card. It contains box art and game information for most officially released games. The menu shows them for the selected game; press **START** for the full description. The screensaver shows random box art.
+
+<img src="assets/screenshots/info.png" width="640" alt="Box art, details and the description of Super Mario Kart on the information screen">
 
 Copying the pack with a card reader is much faster than with [USB drive mode](#usb-drive-mode). Games are recognized by their contents, so the file name does not matter.
 
