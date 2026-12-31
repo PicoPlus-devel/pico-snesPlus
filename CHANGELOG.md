@@ -1,6 +1,6 @@
 # CHANGELOG
 
-**v0.13** adds support for the Adafruit Fruit Jam Touch Deck, extends the volume setting to more boards, lets USB controllers recover by themselves when they briefly stop responding, and fixes the in-game clocks after an update from v0.11 or older.
+**v0.14** adds a graphical menu, with the box art and details of the selected game beside the list, settings that open over the running game, three color themes and a splash screen with a tune.
 
 # General Info
 
@@ -18,6 +18,35 @@ Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck.
 >
 > It gains very little — the bottleneck is PSRAM bandwidth, not the CPU clock, so most games run at essentially the same speed as at the default 384 MHz. It raises the core voltage, makes the chip run considerably hotter, and can overheat, destabilise or permanently damage the RP2350 and the board it is on. It is off by default and exists for experimenting only. Enabling it is entirely at your own risk; the author accepts no responsibility for any damage.
 
+# v0.14
+
+## What's new
+
+The menu is now graphical. The buttons work as before.
+
+![The graphical menu: list of games, game information, settings during a game and splash screen](https://github.com/PicoPlus-devel/pico-snesPlus/raw/main/assets/screenshots/menu.png)
+
+- **Game list.** The box art, genre, year, developer, rating and number of players of the selected game are shown beside the list. This needs the [metadata pack](https://github.com/PicoPlus-devel/pico-snesPlus/releases/latest/download/SNESMetadata.zip) on the SD card; without it, a QR code leads to the download. With *Box art in list* turned off in the settings menu, the list uses the full width of the screen.
+- **More games in the metadata pack.** The pack now has more games and homebrew. Download the pack again to get them.
+- **Game information.** START shows the box art with the full description, which can now be scrolled.
+- **Settings.** The settings are grouped, with switches and sliders. During a game they open over the game, which remains visible behind them. The recently played games, the controller test, USB drive mode, messages and the progress screens have the same look.
+- **Themes.** Choose Dark, Light or NES grey with Theme in the settings menu. This replaces the two settings for the text and background color; colors chosen before are no longer used.
+- **Splash screen.** A new splash screen, with a game playing on the television, a short 8-bit tune and a small firework. *Startup tune* in the settings menu turns it off.
+- **Button clicks.** The menu can click when a button is pressed. Turn it on with *Button clicks* in the settings menu.
+- **No SAVE button.** The menu saves changed settings when the settings are closed. *UNDO* takes the changes back, and *DEFAULT* restores the default values.
+- **Reboot and System info.** Two new entries in the settings menu. *System info* shows the version, the board configuration, the available space on the SD card, in flash memory, in SRAM and in PSRAM, and a QR code with the link to GitHub.
+
+See [Graphical menu](https://github.com/PicoPlus-devel/pico-snesPlus/blob/main/README.md#graphical-menu).
+
+## Fixes
+
+- **Xbox One and Xbox 360 controllers.** The menu showed the names of the A and B buttons the wrong way round.
+- **Quit game and Reset game** in the settings menu no longer react to LEFT and RIGHT, only to the play button.
+- RP2350 boards: the sound of a WAV file played in the menu no longer has a very short gap every six seconds.
+- The screen saver never showed about one in sixteen of the box art pictures.
+- After games had been removed from the SD card, the game list sometimes showed unreadable characters.
+- When the board was reset while it read the SD card, the card was sometimes not found until the next reset.
+
 # v0.13
 
 ## What's new
@@ -29,19 +58,6 @@ Besides HDMI, LCD screens are supported, starting with the Fruit Jam Touch Deck.
 ## Fixes
 
 - **Game clocks after updating from v0.11 or older.** With the real-time clock fitted, the in-game clock of Far East of Eden Zero or Dai Kaijuu Monogatari II stayed at the time of the last save made with the older version. It is now set to the board's date and time. If you have already played on v0.12, set the date once in the game.
-
-# v0.12
-
-## What's new
-
-- **Real-time clock on the Adafruit Fruit Jam.** An optional [Adafruit DS3231 Precision RTC FeatherWing](https://www.adafruit.com/product/3028) on the I2C bus keeps the date and time while the board is off. Set it under **Date & time** in the settings menu; the ROM browser shows it in the bottom left corner. See [Real-time clock](https://github.com/PicoPlus-devel/pico-snesPlus#real-time-clock).
-- **Game clocks keep running.** With the clock fitted, the in-game calendars of Far East of Eden Zero and Dai Kaijuu Monogatari II keep running while the board is off, as on the original cartridges.
-- **Dai Kaijuu Monogatari II remembers its clock.** Its clock is now kept in the battery save, also on boards without the real-time clock, instead of starting over at every power-up.
-- Files written to the SD card get the current date and time when the clock is fitted.
-
-## Other changes
-
-- Includes the changes of v0.11_bl, which was built for pico-bootLoader only: attract mode for pico-bootLoader, and Pico SDK 2.3.1.
 
 # previous changes
 
